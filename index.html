@@ -654,23 +654,26 @@
 
 <script>
 /* =========================================================
-   0. CUENTAS POR GMAIL Y AJUSTE DE PRIVACIDAD (LOCALSTORAGE)
-   =========================================================
-   Guardamos un diccionario de cuentas bajo ACCOUNTS_STORAGE_KEY:
-   {
-     "usuario@gmail.com": {
-       slots: [dataUrl0, null, null, null],
-       hideOtherSkins: false
-     }
-   }
-*/
+   0. CUENTAS POR GMAIL, PRIVACIDAD Y BASE PARA FIREBASE
+   ========================================================= */
 const ACCOUNTS_STORAGE_KEY = 'peleas_bolas_gmail_accounts_v1';
 const ACTIVE_GMAIL_KEY = 'peleas_bolas_active_gmail_v1';
 const LEGACY_SLOTS_KEY = 'peleas_bolas_slots_v1';
 
+// Activar en true cuando agregues la SDK y claves de Firebase
+const USE_FIREBASE = false;
+const FIREBASE_CONFIG = {
+  // apiKey: "...",
+  // authDomain: "...",
+  // projectId: "...",
+  // storageBucket: "...",
+  // messagingSenderId: "...",
+  // appId: "..."
+};
+
 let accountsStore = {};
 let currentGmail = 'invitado@local';
-let hideOtherSkins = false; // Si es true, tapa/oculta fotos o dibujos del rival
+let hideOtherSkins = false;
 
 function normalizeGmail(raw) {
   const cleaned = (raw || '').trim().toLowerCase();
@@ -697,7 +700,6 @@ function createDefaultSlotsDataUrl() {
 }
 
 function createShieldedRivalSkin() {
-  // Imagen neutral para tapar dibujos o fotos de otros jugadores
   const off = document.createElement('canvas');
   off.width = 240;
   off.height = 240;
@@ -718,11 +720,16 @@ function createShieldedRivalSkin() {
 }
 
 const SHIELDED_RIVAL_DATA_URL = createShieldedRivalSkin();
-let rawRivalSkinDataUrl = null; // Guardamos la skin real recibida para poder alternar si se desea
+let rawRivalSkinDataUrl = null;
 
 function persistAccountsStore() {
   localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accountsStore));
   localStorage.setItem(ACTIVE_GMAIL_KEY, currentGmail);
+}
+
+// Hook listo para sincronizar la cuenta con Firebase cuando USE_FIREBASE sea true
+async function syncAccountWithCloud(_email, _accountData) {
+  if (!USE_FIREBASE) return;
 }
 
 function ensureAccountExists(email) {
@@ -751,6 +758,7 @@ function syncCurrentAccountState() {
   acc.slots = [...savedBalls];
   acc.hideOtherSkins = hideOtherSkins;
   persistAccountsStore();
+  syncAccountWithCloud(currentGmail, acc);
 }
 
 function updateAccountUI() {
@@ -788,7 +796,6 @@ function setRivalSkin(dataUrl) {
 }
 
 function switchToGmail(email) {
-  // Antes de cambiar de cuenta, guardamos el estado de la cuenta actual
   if (typeof savedBalls !== 'undefined' && Array.isArray(savedBalls) && savedBalls.length === 4) {
     syncCurrentAccountState();
   }
@@ -1046,7 +1053,7 @@ const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
 
-let gameMode = 'ai'; // 'ai' | 'mp'
+let gameMode = 'ai';
 let peer = null;
 let conn = null;
 let isHost = false;
@@ -1086,7 +1093,6 @@ document.getElementById('close-menu-btn').onclick = () => {
   closeModeMenu();
 };
 
-// Eventos de cuentas por Gmail
 document.getElementById('switch-gmail-btn').onclick = () => {
   const selectedEmail = document.getElementById('gmail-select').value;
   if (selectedEmail) switchToGmail(selectedEmail);
@@ -1100,7 +1106,6 @@ document.getElementById('save-gmail-btn').onclick = () => {
   input.value = '';
 };
 
-// Botón para tapar o mostrar dibujos/fotos de otros jugadores
 document.getElementById('toggle-hide-rivals-btn').onclick = () => {
   hideOtherSkins = !hideOtherSkins;
   syncCurrentAccountState();
@@ -1790,7 +1795,6 @@ function updateBattleHUD() {
 
 function endBattle(playerWon, customText = null) {
   battleRunning = false;
-  // Cerramos la conexión P2P al terminar para evitar abusos tras desconexiones
   if (gameMode === 'mp') {
     cleanupPeer();
   }
