@@ -23,6 +23,82 @@
   }
 
   /* =========================================================
+     MODAL DE INICIO DE SESIÓN Y NOMBRE PERMANENTE
+     ========================================================= */
+  #auth-modal {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, #1d1d2b 0%, #0a0a0f 100%);
+    z-index: 60;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 390px;
+    background: #171722;
+    border: 2px solid #35354b;
+    border-radius: 18px;
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7);
+  }
+  .auth-title {
+    font-size: 19px;
+    font-weight: 900;
+    color: #ff4757;
+  }
+  .auth-sub {
+    font-size: 12px;
+    color: #a4b0be;
+    line-height: 1.38;
+  }
+  .google-btn {
+    flex-direction: row;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 900;
+    background: #ffffff;
+    color: #111111;
+    border: none;
+    border-radius: 12px;
+    gap: 8px;
+  }
+  .guest-btn {
+    flex-direction: row;
+    padding: 9px;
+    font-size: 12px;
+    background: #252536;
+    color: #ced6e0;
+    border: 1px solid #3c3c52;
+    border-radius: 10px;
+  }
+  .nick-input {
+    width: 100%;
+    background: #101018;
+    border: 1px solid #3c3c54;
+    border-radius: 10px;
+    color: #ffffff;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+  }
+  .auth-msg {
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffdd59;
+    min-height: 18px;
+    word-break: break-word;
+  }
+
+  /* =========================================================
      PANTALLA 1: EDITOR CENTRADO Y DESLIZABLE
      ========================================================= */
   #editor-screen {
@@ -45,7 +121,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     background: #171722;
     border-radius: 16px;
     padding: 10px;
@@ -62,22 +138,29 @@
     text-align: center;
     line-height: 1.2;
   }
-  .account-badge {
-    font-size: 10px;
-    color: #a4b0be;
+  .account-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     background: #101018;
-    border: 1px solid #2a2a3c;
-    padding: 3px 8px;
+    border: 1px solid #2e2e44;
     border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #7bed9f;
     max-width: 100%;
-    white-space: nowrap;
+  }
+  .account-pill span {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
   #canvas-wrapper {
     position: relative;
-    width: min(36dvh, 170px);
-    height: min(36dvh, 170px);
+    width: min(35dvh, 165px);
+    height: min(35dvh, 165px);
     flex-shrink: 0;
     border-radius: 50%;
     overflow: hidden;
@@ -281,38 +364,44 @@
   }
 
   /* =========================================================
-     MENÚ DE MODOS, PRIVACIDAD Y CUENTAS (GMAIL / INVITADO)
+     MENÚ PRINCIPAL Y MULTIJUGADOR
      ========================================================= */
   #mode-menu-modal {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(8, 8, 14, 0.88);
+    background: rgba(8, 8, 14, 0.9);
     z-index: 40;
     align-items: center;
     justify-content: center;
-    padding: 14px;
-    overflow-y: auto;
+    padding: 16px;
   }
   .mode-card {
     width: 100%;
-    max-width: 400px;
-    max-height: 92dvh;
-    overflow-y: auto;
+    max-width: 380px;
     background: #171722;
     border: 2px solid #35354b;
     border-radius: 18px;
-    padding: 14px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
     gap: 10px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
   }
   .mode-title {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 900;
     text-align: center;
     color: #ffffff;
+  }
+  .mode-btn-custom {
+    flex-direction: row;
+    padding: 11px;
+    font-size: 13px;
+    background: linear-gradient(135deg, #ffa502, #ff7f50);
+    color: #111118;
+    border: none;
+    border-radius: 12px;
   }
   .mode-btn-ai {
     flex-direction: row;
@@ -332,6 +421,22 @@
     border: none;
     border-radius: 12px;
   }
+  .censor-toggle-btn {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 10px 12px;
+    font-size: 12px;
+    background: #222232;
+    border: 1px solid #3e3e58;
+    border-radius: 12px;
+    color: #e2e8f0;
+  }
+  .censor-toggle-btn.active-censor {
+    background: #2b2342;
+    border-color: #a55eea;
+    color: #f3e8ff;
+    box-shadow: 0 0 10px rgba(165, 94, 234, 0.35);
+  }
   .mp-box {
     background: #101018;
     border: 1px solid #28283a;
@@ -341,78 +446,47 @@
     flex-direction: column;
     gap: 8px;
   }
-  .section-label {
-    font-size: 11px;
-    font-weight: 800;
-    color: #ced6e0;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-  }
-  .auth-choice-row {
+  .mp-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    gap: 8px;
   }
-  .auth-choice-btn {
+  .mp-btn-create {
     flex-direction: row;
-    padding: 8px;
-    font-size: 11px;
-    border-radius: 10px;
+    padding: 9px 8px;
+    font-size: 12px;
+    background: #22334d;
+    border-color: #3b6998;
   }
-  .auth-choice-btn.active-mode {
-    background: #ff4757;
-    border-color: #ff6b81;
-    color: #ffffff;
-  }
-  #gmail-auth-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  .mp-btn-match {
+    flex-direction: row;
+    padding: 9px 8px;
+    font-size: 12px;
+    background: #1f4037;
+    border-color: #2ed573;
+    color: #eafff2;
   }
   .mp-row {
     display: flex;
-    gap: 6px;
-    align-items: center;
+    gap: 8px;
   }
   .mp-input {
     flex: 1;
-    min-width: 0;
     background: #1c1c29;
     border: 1px solid #3c3c54;
     border-radius: 9px;
     color: #fff;
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: 13px;
+    text-transform: uppercase;
     outline: none;
   }
-  .mp-input.code-input {
-    text-transform: uppercase;
-  }
   .mp-status {
-    font-size: 11px;
+    font-size: 12px;
     color: #ced6e0;
     text-align: center;
-    min-height: 15px;
+    min-height: 16px;
     font-weight: 700;
-  }
-  .privacy-toggle-btn {
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 10px 12px;
-    font-size: 12px;
-    background: #1e1e2d;
-    border: 1px solid #3b3b54;
-    border-radius: 11px;
-  }
-  .privacy-toggle-btn.active-shield {
-    background: rgba(255, 165, 2, 0.18);
-    border-color: #ffa502;
-    color: #ffdd59;
-  }
-  .account-hint {
-    font-size: 10px;
-    color: #8395a7;
-    line-height: 1.35;
   }
 
   @media (orientation: portrait) {
@@ -484,6 +558,7 @@
     margin-bottom: 4px;
     display: flex;
     justify-content: space-between;
+    gap: 6px;
   }
   .hp-bar-bg {
     width: 100%;
@@ -526,37 +601,66 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 12px;
     z-index: 20;
     padding: 16px;
   }
   #gameover-text {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 900;
     text-align: center;
     text-shadow: 0 0 18px rgba(255,255,255,0.5);
+  }
+  #gameover-subtext {
+    font-size: 15px;
+    font-weight: 800;
+    color: #ffdd59;
+    text-align: center;
   }
   .gameover-btns {
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
     justify-content: center;
+    margin-top: 4px;
   }
   .gameover-btns button {
     flex-direction: row;
     font-size: 14px;
-    padding: 12px 22px;
+    padding: 11px 20px;
     border-radius: 12px;
   }
 </style>
 </head>
 <body>
 
+<!-- MODAL DE CUENTA GOOGLE Y NOMBRE PERMANENTE -->
+<div id="auth-modal">
+  <div class="auth-card">
+    <div class="auth-title">PELEAS DE BOLAS COMBATE 💀</div>
+    <div id="auth-step-login">
+      <div class="auth-sub" style="margin-bottom:12px;">Inicia sesión con tu cuenta de Google para entrar y guardar tu nombre único permanente y tus dibujos en la nube.</div>
+      <button id="google-signin-btn" class="google-btn" style="width:100%;">🔵 Iniciar sesión con Google</button>
+      <button id="guest-play-btn" class="guest-btn" style="width:100%; margin-top:8px;">Jugar sin cuenta (solo local)</button>
+    </div>
+
+    <div id="auth-step-nick" style="display:none; flex-direction:column; gap:10px;">
+      <div class="auth-sub">Elige tu nombre <b>PERMANENTE</b> (3 a 20 caracteres, cualquier símbolo o repetición permitida; no puede repetirse un nombre igual, casi igual o con el mismo patrón):</div>
+      <input id="nickname-input" class="nick-input" type="text" maxlength="20" placeholder="Ej: PUMA_78*">
+      <button id="save-nickname-btn" class="mode-btn-ai" style="width:100%;">🔒 Guardar Nombre Permanente</button>
+    </div>
+
+    <div id="auth-msg" class="auth-msg"></div>
+  </div>
+</div>
+
 <!-- PANTALLA 1: EDITOR DE PELOTA -->
 <div id="editor-screen">
   <div class="canvas-section">
     <div class="game-header">PELEAS DE BOLAS COMBATE 💀</div>
-    <div class="account-badge" id="current-account-badge">Modo: Invitado</div>
+    <div id="account-pill" class="account-pill" title="Nombre de jugador">
+      <span>👤 <b id="account-name-display">INVITADO</b></span>
+    </div>
     <div id="canvas-wrapper">
       <canvas id="draw-canvas" width="240" height="240"></canvas>
     </div>
@@ -597,58 +701,37 @@
 
     <div class="bottom-bar">
       <div class="slots-row" id="slots-row"></div>
-      <button id="open-menu-btn">🎮 JUGAR / MENÚ</button>
+      <button id="open-menu-btn">🎮 MENÚ PRINCIPAL</button>
     </div>
   </div>
 </div>
 
-<!-- MENÚ DE MODOS, PRIVACIDAD Y CUENTA (GMAIL / INVITADO) -->
+<!-- MENÚ PRINCIPAL -->
 <div id="mode-menu-modal">
   <div class="mode-card">
     <div class="mode-title">MENÚ PRINCIPAL</div>
+    <button id="customize-ball-btn" class="mode-btn-custom">🎨 PERSONALIZAR TU BOLA</button>
+    <button id="play-ai-btn" class="mode-btn-ai">🤖 PELEAR CONTRA LA IA</button>
 
-    <!-- Dos opciones de cuenta: Iniciar sesión con Gmail o entrar como Invitado -->
-    <div class="mp-box">
-      <div class="section-label">👤 Cuenta de Jugador</div>
-      <div class="auth-choice-row">
-        <button id="choose-gmail-btn" class="auth-choice-btn">📧 Iniciar con Gmail</button>
-        <button id="choose-guest-btn" class="auth-choice-btn active-mode">🕶️ Como Invitado</button>
-      </div>
-
-      <div id="gmail-auth-panel" style="display:none;">
-        <div class="mp-row">
-          <select id="gmail-select" class="mp-input"></select>
-          <button id="switch-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px;">Entrar</button>
-        </div>
-        <div class="mp-row">
-          <input id="gmail-input" class="mp-input" type="email" placeholder="tu@gmail.com">
-          <button id="save-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px; background:#2ed573; color:#0e1410; border:none;">Iniciar</button>
-        </div>
-      </div>
-
-      <div class="account-hint" id="account-mode-hint">
-        Jugando como Invitado: podés dibujar y combatir sin ingresar correo. Si elegís Gmail, se guarda y carga por correo en este dispositivo.
-      </div>
-    </div>
-
-    <!-- Botón para tapar dibujos o fotos de otros jugadores -->
-    <button id="toggle-hide-rivals-btn" class="privacy-toggle-btn">
-      <span>🙈 Tapar dibujos / fotos de otros</span>
-      <b id="hide-rivals-status">DESACTIVADO</b>
+    <button id="toggle-hide-rivals-btn" class="censor-toggle-btn">
+      <span>🛡️ Tapar dibujos/fotos de otros</span>
+      <b id="hide-rivals-state">DESACTIVADO</b>
     </button>
 
-    <button id="play-ai-btn" class="mode-btn-ai">🤖 VS IA (SOLO)</button>
-
     <div class="mp-box">
-      <button id="search-mp-btn" class="mode-btn-mp">🌐 BUSCAR PARTIDA MULTIJUGADOR</button>
-      <div class="mp-row">
-        <input id="room-code-input" class="mp-input code-input" type="text" maxlength="10" placeholder="CÓDIGO DE SALA">
-        <button id="join-code-btn" style="flex-direction:row; padding:8px 12px; font-size:12px;">Unirse</button>
+      <div class="mode-btn-mp" style="pointer-events:none;">🌐 MULTIJUGADOR</div>
+      <div class="mp-actions">
+        <button id="create-room-btn" class="mp-btn-create">➕ CREAR SALA</button>
+        <button id="search-match-btn" class="mp-btn-match">🔎 BUSCAR PARTIDA</button>
       </div>
-      <div id="mp-status" class="mp-status">Listo para buscar o crear sala</div>
+      <div class="mp-row">
+        <input id="room-code-input" class="mp-input" type="text" maxlength="10" placeholder="CÓDIGO DE SALA">
+        <button id="join-code-btn" style="flex-direction:row; padding:8px 12px; font-size:12px;">Unirse a una sala</button>
+      </div>
+      <div id="mp-status" class="mp-status">Elige crear sala, unirse o buscar partida</div>
     </div>
 
-    <button id="close-menu-btn" style="flex-direction:row; padding:9px; font-size:12px; background:#2b2b3d;">⬅️ Volver al Editor</button>
+    <button id="close-menu-btn" style="flex-direction:row; padding:9px; font-size:12px; background:#2b2b3d;">✖️ Cerrar Menú</button>
   </div>
 </div>
 
@@ -672,232 +755,323 @@
     </div>
   </div>
 
-  <!-- Al terminar la batalla solo se ofrece Ir al Menú para evitar abusos tras desconexiones -->
   <div id="gameover-overlay">
     <div id="gameover-text">¡VICTORIA!</div>
+    <div id="gameover-subtext"></div>
     <div class="gameover-btns">
-      <button id="menu-btn" style="background:#ff4757; color:#fff; border:2px solid #fff;">🏠 Ir al Menú</button>
+      <button id="rematch-btn" style="background:#2ed573; color:#111; border:none;">🔄 Revancha</button>
+      <button id="menu-btn" style="background:#ff4757; color:#fff; border:none;">🏠 Ir a Menú</button>
     </div>
   </div>
 </div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithRedirect,
+  signInWithPopup,
+  getRedirectResult,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  query,
+  where,
+  limit,
+  runTransaction,
+  setDoc,
+  deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 /* =========================================================
-   0. CUENTA (GMAIL / INVITADO) Y PRIVACIDAD
+   0. CONFIGURACIÓN FIREBASE DEL PROYECTO BOLA-DE-PELEA
    ========================================================= */
-const ACCOUNTS_STORAGE_KEY = 'peleas_bolas_accounts_v2';
-const SESSION_STORAGE_KEY = 'peleas_bolas_session_v2';
-const GUEST_KEY = 'invitado';
+const firebaseConfig = {
+  apiKey: "AIzaSyAFEQ3gjphCyHnP3WDMVFX7-DozUeYm97U",
+  authDomain: "bola-de-pelea.firebaseapp.com",
+  projectId: "bola-de-pelea",
+  storageBucket: "bola-de-pelea.firebasestorage.app",
+  messagingSenderId: "286957245182",
+  appId: "1:286957245182:web:f48610c2cd180896650baf",
+  measurementId: "G-V349VT12QX"
+};
 
-let accountsStore = {};
-let authType = 'guest'; // 'guest' | 'gmail'
-let activeGmail = '';
-let hideOtherSkins = false;
+let auth = null;
+let db = null;
+let firebaseReady = false;
+let currentUser = null;
+let isGuestSession = false;
+let hasPermanentNick = false;
+let playerNickname = 'INVITADO';
+let rivalNickname = 'IA RIVAL';
+let cloudSaveTimeout = null;
 
-function getActiveAccountKey() {
-  return authType === 'gmail' && activeGmail ? `gmail:${activeGmail}` : GUEST_KEY;
+const authModal = document.getElementById('auth-modal');
+const authStepLogin = document.getElementById('auth-step-login');
+const authStepNick = document.getElementById('auth-step-nick');
+const authMsg = document.getElementById('auth-msg');
+const accountNameDisplay = document.getElementById('account-name-display');
+
+function updateAccountBadge() {
+  accountNameDisplay.textContent = playerNickname;
+  document.getElementById('player-label').textContent = playerNickname;
 }
 
-function normalizeGmail(raw) {
-  return (raw || '').trim().toLowerCase();
+try {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+  firebaseReady = true;
+} catch (err) {
+  console.error(err);
+  authMsg.textContent = 'Error iniciando Firebase.';
 }
 
-function createDefaultSlotsDataUrl() {
-  const tmp = document.createElement('canvas');
-  tmp.width = 240;
-  tmp.height = 240;
-  const tctx = tmp.getContext('2d');
-  tctx.fillStyle = '#ff4757';
-  tctx.fillRect(0, 0, 240, 240);
-  tctx.fillStyle = '#ffffff';
-  tctx.beginPath(); tctx.arc(85, 100, 18, 0, Math.PI * 2); tctx.fill();
-  tctx.beginPath(); tctx.arc(155, 100, 18, 0, Math.PI * 2); tctx.fill();
-  tctx.fillStyle = '#000000';
-  tctx.beginPath(); tctx.arc(88, 100, 8, 0, Math.PI * 2); tctx.fill();
-  tctx.beginPath(); tctx.arc(152, 100, 8, 0, Math.PI * 2); tctx.fill();
-  return tmp.toDataURL();
+function getCharKind(ch) {
+  if (/[A-ZÁÉÍÓÚÜÑ]/.test(ch)) return 'L';
+  if (/[0-9]/.test(ch)) return 'D';
+  return 'S';
 }
 
-function createShieldedRivalSkin() {
-  const off = document.createElement('canvas');
-  off.width = 240;
-  off.height = 240;
-  const octx = off.getContext('2d');
-  octx.fillStyle = '#2f3542';
-  octx.fillRect(0, 0, 240, 240);
-  octx.strokeStyle = '#ffa502';
-  octx.lineWidth = 10;
-  octx.beginPath();
-  octx.arc(120, 120, 72, 0, Math.PI * 2);
-  octx.stroke();
-  octx.fillStyle = '#ffdd59';
-  octx.font = '900 54px sans-serif';
-  octx.textAlign = 'center';
-  octx.textBaseline = 'middle';
-  octx.fillText('🙈', 120, 124);
-  return off.toDataURL();
+function encodeFirestoreSafeId(str) {
+  return Array.from(str)
+    .map(ch => ch.codePointAt(0).toString(16).padStart(4, '0'))
+    .join('_');
 }
 
-const SHIELDED_RIVAL_DATA_URL = createShieldedRivalSkin();
-let rawRivalSkinDataUrl = null;
-
-function persistSessionAndStore() {
-  localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accountsStore));
-  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ authType, activeGmail }));
-}
-
-function ensureAccountRecord(accountKey) {
-  if (!accountsStore[accountKey]) {
-    accountsStore[accountKey] = {
-      slots: [createDefaultSlotsDataUrl(), null, null, null],
-      hideOtherSkins: false
-    };
-  }
-  return accountsStore[accountKey];
-}
-
-function syncCurrentAccountState() {
-  const key = getActiveAccountKey();
-  const rec = ensureAccountRecord(key);
-  rec.slots = [...savedBalls];
-  rec.hideOtherSkins = hideOtherSkins;
-  persistSessionAndStore();
-}
-
-function updateAccountUI() {
-  const badge = document.getElementById('current-account-badge');
-  if (badge) {
-    badge.textContent = authType === 'gmail' && activeGmail
-      ? `Gmail: ${activeGmail}`
-      : 'Modo: Invitado';
+function validatePlayerName(raw) {
+  const clean = (raw || '').trim().toUpperCase();
+  const chars = Array.from(clean);
+  if (chars.length < 3 || chars.length > 20) {
+    return { ok: false, reason: 'Debe tener entre 3 y 20 caracteres.' };
   }
 
-  const gmailBtn = document.getElementById('choose-gmail-btn');
-  const guestBtn = document.getElementById('choose-guest-btn');
-  const gmailPanel = document.getElementById('gmail-auth-panel');
-  const hint = document.getElementById('account-mode-hint');
-
-  if (gmailBtn && guestBtn) {
-    gmailBtn.classList.toggle('active-mode', authType === 'gmail');
-    guestBtn.classList.toggle('active-mode', authType === 'guest');
-  }
-  if (gmailPanel) {
-    gmailPanel.style.display = authType === 'gmail' ? 'flex' : 'none';
-  }
-  if (hint) {
-    hint.textContent = authType === 'gmail'
-      ? 'Sesión con Gmail activa: seleccioná o escribí tu correo para usar esa cuenta.'
-      : 'Modo Invitado activo: jugás sin correo. Podés cambiar a Iniciar con Gmail cuando quieras.';
-  }
-
-  const select = document.getElementById('gmail-select');
-  if (select) {
-    const savedGmails = Object.keys(accountsStore)
-      .filter(k => k.startsWith('gmail:'))
-      .map(k => k.replace(/^gmail:/, ''));
-
-    select.innerHTML = '';
-    if (savedGmails.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = 'Sin correos guardados';
-      select.appendChild(opt);
-    } else {
-      savedGmails.forEach(mail => {
-        const opt = document.createElement('option');
-        opt.value = mail;
-        opt.textContent = mail;
-        if (mail === activeGmail) opt.selected = true;
-        select.appendChild(opt);
-      });
+  let rawPattern = '';
+  let compactPattern = '';
+  let baseSequence = '';
+  for (const ch of chars) {
+    const kind = getCharKind(ch);
+    rawPattern += kind;
+    if (!compactPattern.endsWith(kind)) {
+      compactPattern += kind;
+    }
+    if (!baseSequence.endsWith(ch)) {
+      baseSequence += ch;
     }
   }
 
-  const hideBtn = document.getElementById('toggle-hide-rivals-btn');
-  const hideStatus = document.getElementById('hide-rivals-status');
-  if (hideBtn && hideStatus) {
-    hideBtn.classList.toggle('active-shield', hideOtherSkins);
-    hideStatus.textContent = hideOtherSkins ? 'ACTIVADO' : 'DESACTIVADO';
-  }
+  const almostSameRaw = baseSequence
+    .replace(/^[^A-Z0-9ÁÉÍÓÚÜÑ]+|[^A-Z0-9ÁÉÍÓÚÜÑ]+$/g, '')
+    .replace(/[^A-Z0-9ÁÉÍÓÚÜÑ]+/g, '_');
+  const almostSameKey = almostSameRaw.length >= 2 ? almostSameRaw : baseSequence;
+
+  return {
+    ok: true,
+    value: clean,
+    exactId: `EX_${encodeFirestoreSafeId(clean)}`,
+    almostSameId: `SIM_${encodeFirestoreSafeId(almostSameKey)}`,
+    patternId: `PAT_${encodeFirestoreSafeId(`${compactPattern}|${rawPattern}`)}`
+  };
 }
 
-function applyRivalSkinVisibility() {
-  if (!rawRivalSkinDataUrl) return;
-  rivalImg.src = hideOtherSkins ? SHIELDED_RIVAL_DATA_URL : rawRivalSkinDataUrl;
-}
-
-function setRivalSkin(dataUrl) {
-  rawRivalSkinDataUrl = dataUrl;
-  applyRivalSkinVisibility();
-}
-
-function switchToGuestMode() {
-  if (Array.isArray(savedBalls) && savedBalls.length === 4) {
-    syncCurrentAccountState();
-  }
-  authType = 'guest';
-  const rec = ensureAccountRecord(GUEST_KEY);
-  savedBalls = [...rec.slots];
-  hideOtherSkins = Boolean(rec.hideOtherSkins);
-  persistSessionAndStore();
-  updateAccountUI();
-  if (typeof loadSlot === 'function') {
-    loadSlot(0);
-  }
-}
-
-function loginWithGmail(rawEmail) {
-  const email = normalizeGmail(rawEmail);
-  if (!email) return;
-
-  if (Array.isArray(savedBalls) && savedBalls.length === 4) {
-    syncCurrentAccountState();
-  }
-
-  authType = 'gmail';
-  activeGmail = email;
-  const rec = ensureAccountRecord(`gmail:${email}`);
-  savedBalls = [...rec.slots];
-  hideOtherSkins = Boolean(rec.hideOtherSkins);
-  persistSessionAndStore();
-  updateAccountUI();
-  if (typeof loadSlot === 'function') {
-    loadSlot(0);
-  }
-}
-
-function initAccountSystem() {
-  const rawStore = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-  if (rawStore) {
-    try {
-      accountsStore = JSON.parse(rawStore) || {};
-    } catch (_) {
-      accountsStore = {};
-    }
-  }
-
-  const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
-  if (rawSession) {
-    try {
-      const s = JSON.parse(rawSession);
-      if (s && s.authType === 'gmail' && s.activeGmail) {
-        authType = 'gmail';
-        activeGmail = normalizeGmail(s.activeGmail);
-      } else {
-        authType = 'guest';
-        activeGmail = '';
+async function loadCloudProfile(uid) {
+  if (!firebaseReady || !db) return;
+  try {
+    const userRef = doc(db, 'users', uid);
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      if (data.nickname) {
+        playerNickname = data.nickname;
+        hasPermanentNick = true;
+        isGuestSession = false;
+        updateAccountBadge();
+        if (Array.isArray(data.balls) && data.balls.length === NUM_SLOTS) {
+          savedBalls = data.balls;
+          localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
+          renderSlotsUI();
+          loadSlot(currentSlot, false);
+        }
+        authModal.style.display = 'none';
+        return;
       }
-    } catch (_) {
-      authType = 'guest';
-      activeGmail = '';
+    }
+    hasPermanentNick = false;
+    authStepLogin.style.display = 'none';
+    authStepNick.style.display = 'flex';
+    authMsg.textContent = 'Cuenta conectada. Escribe tu nombre permanente.';
+  } catch (err) {
+    authMsg.textContent = `Error leyendo perfil: ${err.code || err.message}`;
+  }
+}
+
+function scheduleCloudSave() {
+  if (!firebaseReady || !db || !currentUser || !hasPermanentNick || isGuestSession) return;
+  clearTimeout(cloudSaveTimeout);
+  cloudSaveTimeout = setTimeout(async () => {
+    try {
+      const compactBalls = savedBalls.map(b => b || null);
+      await setDoc(doc(db, 'users', currentUser.uid), {
+        nickname: playerNickname,
+        balls: compactBalls,
+        updatedAt: Date.now()
+      }, { merge: true });
+    } catch (e) {
+      console.error('Error guardando dibujos en la nube:', e);
+    }
+  }, 900);
+}
+
+if (firebaseReady && auth) {
+  getRedirectResult(auth).catch((err) => {
+    if (err && err.code) {
+      authMsg.textContent = `Error al volver de Google: ${err.code}`;
+    }
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    if (user) {
+      isGuestSession = false;
+      await loadCloudProfile(user.uid);
+    } else if (!isGuestSession) {
+      hasPermanentNick = false;
+      authStepLogin.style.display = 'block';
+      authStepNick.style.display = 'none';
+      authModal.style.display = 'flex';
+    }
+  });
+}
+
+document.getElementById('google-signin-btn').onclick = async () => {
+  if (!firebaseReady || !auth) {
+    authMsg.textContent = 'Error con Firebase.';
+    return;
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    authMsg.textContent = 'Abriendo ventana de Google...';
+    await signInWithPopup(auth, provider);
+  } catch (popupErr) {
+    if (popupErr.code === 'auth/popup-blocked' || popupErr.code === 'auth/cancelled-popup-request') {
+      try {
+        authMsg.textContent = 'Redirigiendo a Google...';
+        await signInWithRedirect(auth, provider);
+      } catch (redirectErr) {
+        authMsg.textContent = `No se pudo iniciar sesión: ${redirectErr.code || redirectErr.message}`;
+      }
+    } else {
+      authMsg.textContent = `No se pudo iniciar sesión: ${popupErr.code || popupErr.message}`;
     }
   }
+};
 
-  const rec = ensureAccountRecord(getActiveAccountKey());
-  hideOtherSkins = Boolean(rec.hideOtherSkins);
-  persistSessionAndStore();
-  updateAccountUI();
-}
+document.getElementById('guest-play-btn').onclick = () => {
+  isGuestSession = true;
+  hasPermanentNick = false;
+  playerNickname = 'INVITADO';
+  updateAccountBadge();
+  authModal.style.display = 'none';
+};
+
+document.getElementById('account-pill').onclick = () => {
+  if (currentUser && hasPermanentNick) {
+    authMsg.textContent = `Tu nombre "${playerNickname}" es permanente y ya está guardado.`;
+    return;
+  }
+  if (!currentUser) {
+    isGuestSession = false;
+    authMsg.textContent = '';
+    authStepLogin.style.display = 'block';
+    authStepNick.style.display = 'none';
+    authModal.style.display = 'flex';
+  }
+};
+
+document.getElementById('save-nickname-btn').onclick = async () => {
+  if (hasPermanentNick) {
+    authMsg.textContent = 'Tu nombre ya es permanente y no se puede cambiar.';
+    return;
+  }
+  const inputVal = document.getElementById('nickname-input').value;
+  const check = validatePlayerName(inputVal);
+  if (!check.ok) {
+    authMsg.textContent = check.reason;
+    return;
+  }
+  if (!firebaseReady || !db || !currentUser) {
+    authMsg.textContent = 'Inicia sesión con Google primero.';
+    return;
+  }
+
+  const chosenName = check.value;
+  authMsg.textContent = 'Comprobando disponibilidad y patrón...';
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const exactRef = doc(db, 'nicknames', check.exactId);
+      const similarRef = doc(db, 'nickname_keys', check.almostSameId);
+      const patternRef = doc(db, 'nickname_keys', check.patternId);
+      const userRef = doc(db, 'users', currentUser.uid);
+
+      const [exactSnap, similarSnap, patternSnap, userSnap] = await Promise.all([
+        tx.get(exactRef),
+        tx.get(similarRef),
+        tx.get(patternRef),
+        tx.get(userRef)
+      ]);
+
+      if (userSnap.exists() && userSnap.data().nickname) {
+        throw new Error('ALREADY_HAS_NICK');
+      }
+      if (exactSnap.exists()) {
+        throw new Error('NAME_TAKEN');
+      }
+      if (similarSnap.exists()) {
+        throw new Error('SIMILAR_TAKEN');
+      }
+      if (patternSnap.exists()) {
+        throw new Error('PATTERN_TAKEN');
+      }
+
+      const payload = { uid: currentUser.uid, nickname: chosenName, createdAt: Date.now() };
+      tx.set(exactRef, payload);
+      tx.set(similarRef, { ...payload, kind: 'similar' });
+      tx.set(patternRef, { ...payload, kind: 'pattern' });
+      tx.set(userRef, {
+        nickname: chosenName,
+        locked: true,
+        balls: savedBalls,
+        updatedAt: Date.now()
+      }, { merge: true });
+    });
+
+    playerNickname = chosenName;
+    hasPermanentNick = true;
+    updateAccountBadge();
+    authModal.style.display = 'none';
+  } catch (err) {
+    if (err.message === 'NAME_TAKEN') {
+      authMsg.textContent = `El nombre "${chosenName}" ya está ocupado por otro jugador.`;
+    } else if (err.message === 'SIMILAR_TAKEN') {
+      authMsg.textContent = `Ya existe un nombre muy parecido a "${chosenName}". Prueba otro.`;
+    } else if (err.message === 'PATTERN_TAKEN') {
+      authMsg.textContent = `Ya existe un nombre con ese mismo patrón de caracteres.`;
+    } else if (err.message === 'ALREADY_HAS_NICK') {
+      await loadCloudProfile(currentUser.uid);
+    } else {
+      authMsg.textContent = `Error guardando nombre: ${err.code || err.message}`;
+    }
+  }
+};
 
 
 /* =========================================================
@@ -1065,32 +1239,55 @@ drawCanvas.addEventListener('touchstart', startDraw, { passive: false });
 drawCanvas.addEventListener('touchmove', drawMove, { passive: false });
 window.addEventListener('touchend', endDraw);
 
+function getCompactSlotDataUrl() {
+  const tmp = document.createElement('canvas');
+  tmp.width = 160;
+  tmp.height = 160;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(drawCanvas, 0, 0, 160, 160);
+  return tmp.toDataURL('image/png');
+}
+
 function initSlots() {
-  initAccountSystem();
-  const rec = ensureAccountRecord(getActiveAccountKey());
-  savedBalls = [...rec.slots];
+  const stored = localStorage.getItem('peleas_bolas_slots_v1');
+  if (stored) {
+    savedBalls = JSON.parse(stored);
+  } else {
+    clearCanvasWhite();
+    ctx.fillStyle = '#ff4757';
+    ctx.fillRect(0, 0, 240, 240);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(85, 100, 18, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(155, 100, 18, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.arc(88, 100, 8, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(152, 100, 8, 0, Math.PI*2); ctx.fill();
+    const defData = getCompactSlotDataUrl();
+    savedBalls = [defData, null, null, null];
+  }
   renderSlotsUI();
-  loadSlot(0);
+  loadSlot(0, false);
 }
 
-function saveCurrentSlot() {
-  savedBalls[currentSlot] = drawCanvas.toDataURL();
-  syncCurrentAccountState();
+function saveCurrentSlot(syncCloud = true) {
+  savedBalls[currentSlot] = getCompactSlotDataUrl();
+  localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
   renderSlotsUI();
+  if (syncCloud) scheduleCloudSave();
 }
 
-function loadSlot(index) {
+function loadSlot(index, syncCloud = true) {
   currentSlot = index;
   if (savedBalls[index]) {
     const img = new Image();
     img.onload = () => {
       clearCanvasWhite();
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, drawCanvas.width, drawCanvas.height);
     };
     img.src = savedBalls[index];
   } else {
     clearCanvasWhite();
-    saveCurrentSlot();
+    saveCurrentSlot(syncCloud);
   }
   renderSlotsUI();
 }
@@ -1116,26 +1313,88 @@ function renderSlotsUI() {
 initQuickColors();
 updateColorFromHSV();
 initSlots();
+updateAccountBadge();
 
 
 /* =========================================================
-   2. MULTIJUGADOR P2P (PEERJS) Y MENÚ DE BÚSQUEDA
+   2. MENÚ PRINCIPAL, COLA EN FIRESTORE Y P2P FLUIDO
    ========================================================= */
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
+const toggleHideRivalsBtn = document.getElementById('toggle-hide-rivals-btn');
+const hideRivalsState = document.getElementById('hide-rivals-state');
 
+let hideOtherPlayersArt = localStorage.getItem('peleas_bolas_hide_rivals_v1') === '1';
+
+function createMaskedSkin() {
+  const off = document.createElement('canvas');
+  off.width = 240; off.height = 240;
+  const octx = off.getContext('2d');
+  octx.fillStyle = '#252638';
+  octx.fillRect(0, 0, 240, 240);
+  octx.strokeStyle = '#a55eea';
+  octx.lineWidth = 10;
+  octx.beginPath();
+  octx.arc(120, 120, 72, 0, Math.PI * 2);
+  octx.stroke();
+  octx.fillStyle = '#f3e8ff';
+  octx.font = '900 56px sans-serif';
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  octx.fillText('🛡️', 120, 124);
+  return off.toDataURL();
+}
+
+const maskedSkinDataUrl = createMaskedSkin();
+
+function syncHideRivalsUI() {
+  hideRivalsState.textContent = hideOtherPlayersArt ? 'ACTIVADO' : 'DESACTIVADO';
+  toggleHideRivalsBtn.classList.toggle('active-censor', hideOtherPlayersArt);
+  if (rival && gameMode === 'mp') {
+    rival.img.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
+  }
+}
+
+toggleHideRivalsBtn.onclick = () => {
+  hideOtherPlayersArt = !hideOtherPlayersArt;
+  localStorage.setItem('peleas_bolas_hide_rivals_v1', hideOtherPlayersArt ? '1' : '0');
+  syncHideRivalsUI();
+};
+
+syncHideRivalsUI();
+
+const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 let gameMode = 'ai';
 let peer = null;
 let conn = null;
 let isHost = false;
 let netSyncTimer = 0;
+let matchRetryTimer = null;
+let activeQueueRoomCode = null;
 
 function setMpStatus(msg) {
   mpStatus.textContent = msg;
 }
 
+function clearMatchRetry() {
+  if (matchRetryTimer) {
+    clearTimeout(matchRetryTimer);
+    matchRetryTimer = null;
+  }
+}
+
+async function releaseQueueEntry(codeToRemove = activeQueueRoomCode) {
+  activeQueueRoomCode = null;
+  if (!codeToRemove || !firebaseReady || !db || !currentUser || isGuestSession) return;
+  try {
+    await deleteDoc(doc(db, 'match_queue', codeToRemove));
+  } catch (_) {}
+}
+
 function cleanupPeer() {
+  clearMatchRetry();
+  releaseQueueEntry();
   if (conn) {
     try { conn.close(); } catch (_) {}
     conn = null;
@@ -1149,9 +1408,8 @@ function cleanupPeer() {
 
 function openModeMenu() {
   saveCurrentSlot();
-  updateAccountUI();
   cleanupPeer();
-  setMpStatus('Listo para buscar o crear sala');
+  setMpStatus('Elige crear sala, unirse o buscar partida');
   modeMenuModal.style.display = 'flex';
 }
 
@@ -1160,50 +1418,13 @@ function closeModeMenu() {
 }
 
 document.getElementById('open-menu-btn').onclick = openModeMenu;
-document.getElementById('close-menu-btn').onclick = () => {
+document.getElementById('customize-ball-btn').onclick = () => {
   cleanupPeer();
   closeModeMenu();
 };
-
-// Dos opciones de cuenta: Gmail o Invitado
-document.getElementById('choose-gmail-btn').onclick = () => {
-  authType = 'gmail';
-  if (!activeGmail) {
-    const firstSaved = Object.keys(accountsStore).find(k => k.startsWith('gmail:'));
-    if (firstSaved) {
-      loginWithGmail(firstSaved.replace(/^gmail:/, ''));
-      return;
-    }
-  } else {
-    loginWithGmail(activeGmail);
-    return;
-  }
-  persistSessionAndStore();
-  updateAccountUI();
-};
-
-document.getElementById('choose-guest-btn').onclick = () => {
-  switchToGuestMode();
-};
-
-document.getElementById('switch-gmail-btn').onclick = () => {
-  const selected = document.getElementById('gmail-select').value;
-  if (selected) loginWithGmail(selected);
-};
-
-document.getElementById('save-gmail-btn').onclick = () => {
-  const input = document.getElementById('gmail-input');
-  const email = input.value.trim();
-  if (!email) return;
-  loginWithGmail(email);
-  input.value = '';
-};
-
-document.getElementById('toggle-hide-rivals-btn').onclick = () => {
-  hideOtherSkins = !hideOtherSkins;
-  syncCurrentAccountState();
-  updateAccountUI();
-  applyRivalSkinVisibility();
+document.getElementById('close-menu-btn').onclick = () => {
+  cleanupPeer();
+  closeModeMenu();
 };
 
 function generateRoomCode() {
@@ -1215,51 +1436,68 @@ function generateRoomCode() {
 
 function getCompressedSkinDataUrl() {
   const tmp = document.createElement('canvas');
-  tmp.width = 96;
-  tmp.height = 96;
+  tmp.width = 80;
+  tmp.height = 80;
   const tctx = tmp.getContext('2d');
-  tctx.drawImage(drawCanvas, 0, 0, 96, 96);
-  return tmp.toDataURL('image/jpeg', 0.75);
+  tctx.drawImage(drawCanvas, 0, 0, 80, 80);
+  return tmp.toDataURL('image/jpeg', 0.65);
 }
 
-function hostMultiplayerRoom(customCode) {
+function hostMultiplayerRoom(customCode, isQuickMatch = false) {
   cleanupPeer();
   const code = (customCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '');
   roomCodeInput.value = code;
   isHost = true;
-  setMpStatus(`Creando sala ${code}...`);
+  setMpStatus(isQuickMatch ? `Esperando rival en cola (${code})...` : `Sala ${code} creada. Esperando rival...`);
 
   peer = new Peer(`PBC-SALA-${code}`);
 
-  peer.on('open', () => {
-    setMpStatus(`Sala ${code} creada. Esperando rival...`);
+  peer.on('open', async () => {
+    if (isQuickMatch && firebaseReady && db && currentUser && !isGuestSession) {
+      try {
+        activeQueueRoomCode = code;
+        await setDoc(doc(db, 'match_queue', code), {
+          code,
+          hostUid: currentUser.uid,
+          hostNick: playerNickname,
+          status: 'waiting',
+          createdAt: Date.now()
+        });
+      } catch (_) {}
+    }
+    setMpStatus(isQuickMatch ? `Buscando rival en la cola (${code})...` : `Sala ${code} lista. Comparte el código.`);
   });
 
   peer.on('connection', (incomingConn) => {
+    clearMatchRetry();
+    releaseQueueEntry(code);
     conn = incomingConn;
     setupConnectionListeners();
-    setMpStatus('¡Rival conectado! Iniciando...');
+    setMpStatus('¡Rival encontrado! Conectando...');
   });
 
   peer.on('error', (err) => {
     if (err.type === 'unavailable-id') {
-      setMpStatus(`La sala ${code} ya existe. Probando unirse...`);
-      joinMultiplayerRoom(code);
+      if (isQuickMatch) {
+        joinMultiplayerRoom(code, true);
+      } else {
+        setMpStatus(`El código ${code} ya está en uso. Prueba otro.`);
+      }
     } else {
-      setMpStatus(`Error de red: ${err.type}`);
+      setMpStatus(`Error de conexión: ${err.type}`);
     }
   });
 }
 
-function joinMultiplayerRoom(targetCode) {
+function joinMultiplayerRoom(targetCode, isQuickMatch = false, slotIndex = 0) {
   cleanupPeer();
   const code = (targetCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) {
-    setMpStatus('Escribe un código de sala o pulsa Buscar.');
+    setMpStatus('Escribe un código de sala para unirte.');
     return;
   }
   isHost = false;
-  setMpStatus(`Buscando sala ${code}...`);
+  setMpStatus(isQuickMatch ? `Buscando partida en ${code}...` : `Uniéndose a ${code}...`);
 
   peer = new Peer();
 
@@ -1269,17 +1507,64 @@ function joinMultiplayerRoom(targetCode) {
   });
 
   peer.on('error', (err) => {
-    setMpStatus(err.type === 'peer-unavailable'
-      ? `Sala ${code} no encontrada.`
-      : `Error de conexión: ${err.type}`);
+    if (isQuickMatch) {
+      const nextIdx = (slotIndex + 1) % PUBLIC_MATCH_SLOTS.length;
+      if (nextIdx === 0) {
+        hostMultiplayerRoom(PUBLIC_MATCH_SLOTS[slotIndex], true);
+      } else {
+        matchRetryTimer = setTimeout(() => {
+          joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[nextIdx], true, nextIdx);
+        }, 350);
+      }
+    } else {
+      setMpStatus(err.type === 'peer-unavailable'
+        ? `No existe la sala ${code}.`
+        : `Error de red: ${err.type}`);
+    }
   });
+}
+
+async function findMatchInQueue() {
+  cleanupPeer();
+  if (firebaseReady && db && currentUser && !isGuestSession) {
+    setMpStatus('Buscando rival en la cola...');
+    try {
+      const q = query(
+        collection(db, 'match_queue'),
+        where('status', '==', 'waiting'),
+        limit(10)
+      );
+      const snap = await getDocs(q);
+      const now = Date.now();
+      const candidate = snap.docs
+        .map(d => d.data())
+        .find(item => item && item.code && item.hostUid !== currentUser.uid && (now - (item.createdAt || 0) < 120000));
+
+      if (candidate) {
+        try {
+          await deleteDoc(doc(db, 'match_queue', candidate.code));
+        } catch (_) {}
+        roomCodeInput.value = candidate.code;
+        joinMultiplayerRoom(candidate.code, false);
+        return;
+      }
+
+      const newCode = generateRoomCode();
+      hostMultiplayerRoom(newCode, true);
+      return;
+    } catch (_) {}
+  }
+
+  joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[0], true, 0);
 }
 
 function setupConnectionListeners() {
   const mySkin = getCompressedSkinDataUrl();
 
   conn.on('open', () => {
-    conn.send({ type: 'hello', skin: mySkin });
+    clearMatchRetry();
+    releaseQueueEntry();
+    conn.send({ type: 'hello', skin: mySkin, nickname: playerNickname });
     closeModeMenu();
     startBattle('mp');
   });
@@ -1289,26 +1574,33 @@ function setupConnectionListeners() {
 
     if (data.type === 'hello') {
       if (data.skin) {
-        setRivalSkin(data.skin);
+        rival.rawSkin = data.skin;
+        rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : data.skin;
+      }
+      if (data.nickname) {
+        rivalNickname = data.nickname;
+        document.getElementById('rival-label').textContent = rivalNickname;
       }
       if (isHost) {
-        conn.send({ type: 'hello', skin: mySkin });
+        conn.send({ type: 'hello', skin: mySkin, nickname: playerNickname });
       }
     } else if (data.type === 'state') {
       if (!rival || !arenaCanvas.width || !arenaCanvas.height) return;
       const w = arenaCanvas.width;
       const h = arenaCanvas.height;
-      rival.x = data.nx * w;
-      rival.y = data.ny * h;
+      rival.targetX = data.nx * w;
+      rival.targetY = data.ny * h;
       rival.vx = data.nvx * w;
       rival.vy = data.nvy * h;
-      rival.stickAngle = data.stickAngle;
+      rival.targetAngle = data.stickAngle;
       rival.dashBoostTimer = data.dashBoostTimer || 0;
     } else if (data.type === 'dash') {
       if (!rival || !arenaCanvas.width || !arenaCanvas.height) return;
       const dashSpeed = Math.max(arenaCanvas.width, arenaCanvas.height) * 1.1;
       rival.vx = Math.cos(data.angle) * dashSpeed;
       rival.vy = Math.sin(data.angle) * dashSpeed;
+      rival.targetX = rival.x + rival.vx * 0.14;
+      rival.targetY = rival.y + rival.vy * 0.14;
       rival.dashBoostTimer = 0.55;
       spawnSparks(rival.x, rival.y, rival.color, 16);
     } else if (data.type === 'hit_you') {
@@ -1319,22 +1611,21 @@ function setupConnectionListeners() {
 
   conn.on('close', () => {
     if (battleRunning && gameMode === 'mp') {
-      endBattle(true, '🏆 ¡EL RIVAL SE DESCONECTÓ!');
+      endBattle(true, `🏆 ¡${playerNickname} GANÓ (RIVAL DESCONECTADO)!`);
     }
   });
 }
 
-document.getElementById('search-mp-btn').onclick = () => {
-  const typed = roomCodeInput.value.trim();
-  if (typed) {
-    joinMultiplayerRoom(typed);
-  } else {
-    hostMultiplayerRoom(generateRoomCode());
-  }
+document.getElementById('create-room-btn').onclick = () => {
+  hostMultiplayerRoom(generateRoomCode(), false);
 };
 
 document.getElementById('join-code-btn').onclick = () => {
-  joinMultiplayerRoom(roomCodeInput.value.trim());
+  joinMultiplayerRoom(roomCodeInput.value.trim(), false);
+};
+
+document.getElementById('search-match-btn').onclick = () => {
+  findMatchInQueue();
 };
 
 document.getElementById('play-ai-btn').onclick = () => {
@@ -1345,7 +1636,7 @@ document.getElementById('play-ai-btn').onclick = () => {
 
 
 /* =========================================================
-   3. MOTOR DE BATALLA (IA + MULTIJUGADOR)
+   3. MOTOR DE BATALLA (IA + MULTIJUGADOR SUAVIZADO)
    ========================================================= */
 const editorScreen = document.getElementById('editor-screen');
 const battleScreen = document.getElementById('battle-screen');
@@ -1400,12 +1691,17 @@ function startBattle(mode = gameMode) {
   gameMode = mode;
   saveCurrentSlot();
   playerImg.src = drawCanvas.toDataURL();
+  document.getElementById('player-label').textContent = playerNickname;
+
   if (gameMode === 'ai') {
-    setRivalSkin(createAiSkin());
-    document.getElementById('rival-label').textContent = hideOtherSkins ? 'RIVAL OCULTO' : 'IA RIVAL';
+    const aiSkin = createAiSkin();
+    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : aiSkin;
+    rivalNickname = 'IA RIVAL';
+    document.getElementById('rival-label').textContent = rivalNickname;
   } else {
-    applyRivalSkinVisibility();
-    document.getElementById('rival-label').textContent = hideOtherSkins ? 'JUGADOR OCULTO' : 'JUGADOR ONLINE';
+    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
+    rivalNickname = rivalNickname || 'JUGADOR ONLINE';
+    document.getElementById('rival-label').textContent = rivalNickname;
   }
 
   editorScreen.style.display = 'none';
@@ -1447,6 +1743,9 @@ function startBattle(mode = gameMode) {
   rival = {
     x: w * 0.75,
     y: h * 0.5,
+    targetX: w * 0.75,
+    targetY: h * 0.5,
+    targetAngle: Math.PI,
     vx: Math.cos(rAngle) * baseSpeed,
     vy: Math.sin(rAngle) * baseSpeed,
     r: radius,
@@ -1461,6 +1760,7 @@ function startBattle(mode = gameMode) {
     dashBoostTimer: 0,
     invuln: 0,
     img: rivalImg,
+    rawSkin: rival.rawSkin || null,
     color: '#ff4757'
   };
 
@@ -1588,6 +1888,32 @@ function updateAI(dt) {
     const attackOrDodge = dist < rival.r * 3.0 ? targetAngle + (Math.random() > 0.5 ? 1.05 : -1.05) : targetAngle;
     triggerDash(rival, attackOrDodge);
   }
+}
+
+function updateRemoteRivalSmooth(dt) {
+  const w = arenaCanvas.width;
+  const h = arenaCanvas.height;
+
+  rival.targetX = Math.max(rival.r, Math.min(w - rival.r, rival.targetX + rival.vx * dt));
+  rival.targetY = Math.max(rival.r, Math.min(h - rival.r, rival.targetY + rival.vy * dt));
+
+  const lerpFactor = Math.min(1, dt * 16);
+  rival.x += (rival.targetX - rival.x) * lerpFactor;
+  rival.y += (rival.targetY - rival.y) * lerpFactor;
+
+  let angDiff = rival.targetAngle - rival.stickAngle;
+  while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+  while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+  rival.stickAngle += angDiff * Math.min(1, dt * 18);
+
+  let stepDiff = rival.stickAngle - rival.prevStickAngle;
+  while (stepDiff > Math.PI) stepDiff -= Math.PI * 2;
+  while (stepDiff < -Math.PI) stepDiff += Math.PI * 2;
+  rival.angularVel = Math.abs(stepDiff) / Math.max(0.001, dt);
+  rival.prevStickAngle = rival.stickAngle;
+
+  if (rival.dashBoostTimer > 0) rival.dashBoostTimer = Math.max(0, rival.dashBoostTimer - dt);
+  if (rival.invuln > 0) rival.invuln = Math.max(0, rival.invuln - dt);
 }
 
 function updateBallPhysics(ball, dt) {
@@ -1888,17 +2214,24 @@ function updateBattleHUD() {
 
 function endBattle(playerWon, customText = null) {
   battleRunning = false;
-  if (gameMode === 'mp') {
-    cleanupPeer();
-  }
   const overlay = document.getElementById('gameover-overlay');
   const txt = document.getElementById('gameover-text');
-  txt.textContent = customText || (playerWon ? '🏆 ¡GANASTE LA BATALLA!' : '💀 TE DERROTARON');
+  const sub = document.getElementById('gameover-subtext');
+  const rematchBtn = document.getElementById('rematch-btn');
+  const winnerName = playerWon ? playerNickname : rivalNickname;
+  const loserName = playerWon ? rivalNickname : playerNickname;
+
+  txt.textContent = customText || (playerWon ? `🏆 ¡GANÓ ${winnerName}!` : `💀 GANÓ ${winnerName}`);
   txt.style.color = playerWon ? '#2ed573' : '#ff4757';
+  sub.textContent = gameMode === 'mp'
+    ? `${winnerName} venció a ${loserName} (Fin de partida multijugador)`
+    : `${winnerName} venció a ${loserName}`;
+
+  rematchBtn.style.display = gameMode === 'mp' ? 'none' : 'inline-flex';
   overlay.style.display = 'flex';
 }
 
-function drawEntity(ball) {
+function drawEntity(ball, labelName) {
   actx.save();
   actx.translate(ball.x, ball.y);
   actx.rotate(ball.stickAngle);
@@ -1939,6 +2272,18 @@ function drawEntity(ball) {
   actx.strokeStyle = ball.color;
   actx.lineWidth = 3.5;
   actx.stroke();
+
+  if (labelName) {
+    actx.save();
+    actx.font = '800 12px sans-serif';
+    actx.textAlign = 'center';
+    actx.strokeStyle = '#000000';
+    actx.lineWidth = 3;
+    actx.strokeText(labelName, ball.x, ball.y - ball.r - 8);
+    actx.fillStyle = '#ffffff';
+    actx.fillText(labelName, ball.x, ball.y - ball.r - 8);
+    actx.restore();
+  }
 }
 
 function drawArenaUI() {
@@ -2014,11 +2359,10 @@ function battleLoop(now) {
     updateBallPhysics(rival, dt);
   } else {
     updateBallPhysics(player, dt);
-    if (rival.invuln > 0) rival.invuln = Math.max(0, rival.invuln - dt);
-    if (rival.dashBoostTimer > 0) rival.dashBoostTimer = Math.max(0, rival.dashBoostTimer - dt);
+    updateRemoteRivalSmooth(dt);
 
     netSyncTimer += dt;
-    if (netSyncTimer >= 0.05 && conn && conn.open) {
+    if (netSyncTimer >= 0.045 && conn && conn.open) {
       netSyncTimer = 0;
       const w = arenaCanvas.width || 1;
       const h = arenaCanvas.height || 1;
@@ -2079,8 +2423,8 @@ function battleLoop(now) {
   }
 
   drawArenaUI();
-  drawEntity(player);
-  drawEntity(rival);
+  drawEntity(player, playerNickname);
+  drawEntity(rival, rivalNickname);
 
   particles.forEach(p => {
     actx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -2107,6 +2451,11 @@ function battleLoop(now) {
   actx.restore();
   animFrameId = requestAnimationFrame(battleLoop);
 }
+
+document.getElementById('rematch-btn').onclick = () => {
+  if (gameMode === 'mp') return;
+  startBattle('ai');
+};
 
 function returnToEditor() {
   battleRunning = false;
