@@ -790,7 +790,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =========================================================
-   0. CONFIGURACIÓN FIREBASE DEL PROYECTO BOLA-DE-PELEA
+   0. CONFIGURACIÓN FIREBASE Y ESTADO GLOBAL INICIAL
    ========================================================= */
 const firebaseConfig = {
   apiKey: "AIzaSyAFEQ3gjphCyHnP3WDMVFX7-DozUeYm97U",
@@ -802,6 +802,8 @@ const firebaseConfig = {
   measurementId: "G-V349VT12QX"
 };
 
+const NUM_SLOTS = 4;
+
 let auth = null;
 let db = null;
 let firebaseReady = false;
@@ -811,6 +813,8 @@ let hasPermanentNick = false;
 let playerNickname = 'INVITADO';
 let rivalNickname = 'IA RIVAL';
 let cloudSaveTimeout = null;
+let savedBalls = [null, null, null, null];
+let currentSlot = 0;
 
 const authModal = document.getElementById('auth-modal');
 const authStepLogin = document.getElementById('auth-step-login');
@@ -895,8 +899,10 @@ async function loadCloudProfile(uid) {
         if (Array.isArray(data.balls) && data.balls.length === NUM_SLOTS) {
           savedBalls = data.balls;
           localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
-          renderSlotsUI();
-          loadSlot(currentSlot, false);
+          if (typeof renderSlotsUI === 'function' && typeof loadSlot === 'function') {
+            renderSlotsUI();
+            loadSlot(currentSlot, false);
+          }
         }
         authModal.style.display = 'none';
         return;
@@ -1090,9 +1096,6 @@ let currentTool = 'brush';
 let currentColor = '#ff0000';
 let brushSize = 9;
 let isDrawing = false;
-let currentSlot = 0;
-const NUM_SLOTS = 4;
-let savedBalls = [];
 
 const QUICK_PALETTE = ['#ff4757', '#ffa502', '#2ed573', '#1e90ff', '#a55eea', '#ffffff', '#1e272e'];
 
@@ -1251,8 +1254,14 @@ function getCompactSlotDataUrl() {
 function initSlots() {
   const stored = localStorage.getItem('peleas_bolas_slots_v1');
   if (stored) {
-    savedBalls = JSON.parse(stored);
-  } else {
+    try {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed) && parsed.length === NUM_SLOTS) {
+        savedBalls = parsed;
+      }
+    } catch (_) {}
+  }
+  if (!savedBalls[0]) {
     clearCanvasWhite();
     ctx.fillStyle = '#ff4757';
     ctx.fillRect(0, 0, 240, 240);
@@ -1262,8 +1271,8 @@ function initSlots() {
     ctx.fillStyle = '#000000';
     ctx.beginPath(); ctx.arc(88, 100, 8, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.arc(152, 100, 8, 0, Math.PI*2); ctx.fill();
-    const defData = getCompactSlotDataUrl();
-    savedBalls = [defData, null, null, null];
+    savedBalls[0] = getCompactSlotDataUrl();
+    localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
   }
   renderSlotsUI();
   loadSlot(0, false);
@@ -1351,7 +1360,7 @@ const maskedSkinDataUrl = createMaskedSkin();
 function syncHideRivalsUI() {
   hideRivalsState.textContent = hideOtherPlayersArt ? 'ACTIVADO' : 'DESACTIVADO';
   toggleHideRivalsBtn.classList.toggle('active-censor', hideOtherPlayersArt);
-  if (rival && gameMode === 'mp') {
+  if (typeof rival !== 'undefined' && rival && rival.img && gameMode === 'mp') {
     rival.img.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
   }
 }
@@ -1407,7 +1416,7 @@ function cleanupPeer() {
 }
 
 function openModeMenu() {
-  saveCurrentSlot();
+  try { saveCurrentSlot(); } catch (_) {}
   cleanupPeer();
   setMpStatus('Elige crear sala, unirse o buscar partida');
   modeMenuModal.style.display = 'flex';
@@ -1417,15 +1426,18 @@ function closeModeMenu() {
   modeMenuModal.style.display = 'none';
 }
 
-document.getElementById('open-menu-btn').onclick = openModeMenu;
-document.getElementById('customize-ball-btn').onclick = () => {
+document.getElementById('open-menu-btn').addEventListener('click', (e) => {
+  e.preventDefault();
+  openModeMenu();
+});
+document.getElementById('customize-ball-btn').addEventListener('click', () => {
   cleanupPeer();
   closeModeMenu();
-};
-document.getElementById('close-menu-btn').onclick = () => {
+});
+document.getElementById('close-menu-btn').addEventListener('click', () => {
   cleanupPeer();
   closeModeMenu();
-};
+});
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1689,9 +1701,11 @@ function createAiSkin() {
 
 function startBattle(mode = gameMode) {
   gameMode = mode;
-  saveCurrentSlot();
+  try { saveCurrentSlot(); } catch (_) {}
   playerImg.src = drawCanvas.toDataURL();
   document.getElementById('player-label').textContent = playerNickname;
+
+  const prevRivalRawSkin = (rival && rival.rawSkin) ? rival.rawSkin : null;
 
   if (gameMode === 'ai') {
     const aiSkin = createAiSkin();
@@ -1699,7 +1713,7 @@ function startBattle(mode = gameMode) {
     rivalNickname = 'IA RIVAL';
     document.getElementById('rival-label').textContent = rivalNickname;
   } else {
-    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
+    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : (prevRivalRawSkin || maskedSkinDataUrl);
     rivalNickname = rivalNickname || 'JUGADOR ONLINE';
     document.getElementById('rival-label').textContent = rivalNickname;
   }
@@ -1760,7 +1774,7 @@ function startBattle(mode = gameMode) {
     dashBoostTimer: 0,
     invuln: 0,
     img: rivalImg,
-    rawSkin: rival.rawSkin || null,
+    rawSkin: prevRivalRawSkin,
     color: '#ff4757'
   };
 
