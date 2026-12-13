@@ -50,6 +50,17 @@ const authStepNick = document.getElementById('auth-step-nick');
 const authMsg = document.getElementById('auth-msg');
 const accountNameDisplay = document.getElementById('account-name-display');
 
+const NUM_SLOTS = 4;
+let savedBalls = [null, null, null, null];
+let currentSlot = 0;
+
+function getStorageKeyForUser(user = currentUser, guest = isGuestSession) {
+  if (user && user.uid && !guest) {
+    return `peleas_bolas_slots_${user.uid}`;
+  }
+  return 'peleas_bolas_slots_guest';
+}
+
 function updateAccountBadge() {
   accountNameDisplay.textContent = playerNickname;
   document.getElementById('player-label').textContent = playerNickname;
@@ -124,17 +135,25 @@ async function loadCloudProfile(uid) {
         hasPermanentNick = true;
         isGuestSession = false;
         updateAccountBadge();
+
         if (Array.isArray(data.balls) && data.balls.length === NUM_SLOTS) {
-          savedBalls = data.balls;
-          localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
-          renderSlotsUI();
-          loadSlot(currentSlot, false);
+          savedBalls = data.balls.map(b => b || null);
+          localStorage.setItem(getStorageKeyForUser({ uid }, false), JSON.stringify(savedBalls));
+        } else {
+          initSlotsForCurrentContext();
         }
+        renderSlotsUI();
+        loadSlot(currentSlot, false);
         authModal.style.display = 'none';
         return;
       }
     }
+
     hasPermanentNick = false;
+    playerNickname = 'SIN NOMBRE';
+    updateAccountBadge();
+    initSlotsForCurrentContext();
+    loadSlot(0, false);
     authStepLogin.style.display = 'none';
     authStepNick.style.display = 'flex';
     authMsg.textContent = 'Cuenta conectada. Escribe tu nombre permanente.';
@@ -168,14 +187,26 @@ if (firebaseReady && auth) {
   });
 
   onAuthStateChanged(auth, async (user) => {
+    const previousUid = currentUser ? currentUser.uid : null;
     currentUser = user;
+
     if (user) {
+      if (previousUid !== user.uid) {
+        hasPermanentNick = false;
+        playerNickname = 'CARGANDO...';
+        updateAccountBadge();
+      }
       isGuestSession = false;
       await loadCloudProfile(user.uid);
     } else if (!isGuestSession) {
       hasPermanentNick = false;
+      playerNickname = 'INVITADO';
+      updateAccountBadge();
+      initSlotsForCurrentContext();
+      loadSlot(0, false);
       authStepLogin.style.display = 'block';
       authStepNick.style.display = 'none';
+      authMsg.textContent = '';
       authModal.style.display = 'flex';
     }
   });
@@ -211,6 +242,8 @@ document.getElementById('guest-play-btn').onclick = () => {
   hasPermanentNick = false;
   playerNickname = 'INVITADO';
   updateAccountBadge();
+  initSlotsForCurrentContext();
+  loadSlot(0, false);
   authModal.style.display = 'none';
 };
 
@@ -321,9 +354,6 @@ let currentTool = 'brush';
 let currentColor = '#ff0000';
 let brushSize = 9;
 let isDrawing = false;
-let currentSlot = 0;
-const NUM_SLOTS = 4;
-let savedBalls = [];
 
 const QUICK_PALETTE = ['#ff4757', '#ffa502', '#2ed573', '#1e90ff', '#a55eea', '#ffffff', '#1e272e'];
 
@@ -480,30 +510,51 @@ function getCompactSlotDataUrl() {
   return tmp.toDataURL('image/png');
 }
 
-function initSlots() {
-  const stored = localStorage.getItem('peleas_bolas_slots_v1');
+function createDefaultBallDataUrl() {
+  const off = document.createElement('canvas');
+  off.width = 240;
+  off.height = 240;
+  const octx = off.getContext('2d');
+  octx.fillStyle = '#ffffff';
+  octx.fillRect(0, 0, 240, 240);
+  octx.fillStyle = '#ff4757';
+  octx.fillRect(0, 0, 240, 240);
+  octx.fillStyle = '#ffffff';
+  octx.beginPath(); octx.arc(85, 100, 18, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(155, 100, 18, 0, Math.PI * 2); octx.fill();
+  octx.fillStyle = '#000000';
+  octx.beginPath(); octx.arc(88, 100, 8, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(152, 100, 8, 0, Math.PI * 2); octx.fill();
+
+  const tmp = document.createElement('canvas');
+  tmp.width = 160;
+  tmp.height = 160;
+  tmp.getContext('2d').drawImage(off, 0, 0, 160, 160);
+  return tmp.toDataURL('image/png');
+}
+
+function initSlotsForCurrentContext() {
+  const key = getStorageKeyForUser();
+  const stored = localStorage.getItem(key);
   if (stored) {
-    savedBalls = JSON.parse(stored);
-  } else {
-    clearCanvasWhite();
-    ctx.fillStyle = '#ff4757';
-    ctx.fillRect(0, 0, 240, 240);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(85, 100, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(155, 100, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#000000';
-    ctx.beginPath(); ctx.arc(88, 100, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(152, 100, 8, 0, Math.PI * 2); ctx.fill();
-    const defData = getCompactSlotDataUrl();
-    savedBalls = [defData, null, null, null];
+    try {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed) && parsed.length === NUM_SLOTS) {
+        savedBalls = parsed;
+        renderSlotsUI();
+        return;
+      }
+    } catch (_) {}
   }
+
+  savedBalls = [createDefaultBallDataUrl(), null, null, null];
+  localStorage.setItem(key, JSON.stringify(savedBalls));
   renderSlotsUI();
-  loadSlot(0, false);
 }
 
 function saveCurrentSlot(syncCloud = true) {
   savedBalls[currentSlot] = getCompactSlotDataUrl();
-  localStorage.setItem('peleas_bolas_slots_v1', JSON.stringify(savedBalls));
+  localStorage.setItem(getStorageKeyForUser(), JSON.stringify(savedBalls));
   renderSlotsUI();
   if (syncCloud) scheduleCloudSave();
 }
@@ -544,7 +595,8 @@ function renderSlotsUI() {
 
 initQuickColors();
 updateColorFromHSV();
-initSlots();
+initSlotsForCurrentContext();
+loadSlot(0, false);
 updateAccountBadge();
 
 /* =========================================================
