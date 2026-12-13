@@ -281,7 +281,7 @@
   }
 
   /* =========================================================
-     MENÚ DE MODOS, PRIVACIDAD Y CUENTAS GMAIL
+     MENÚ DE MODOS, PRIVACIDAD Y CUENTAS (GMAIL / INVITADO)
      ========================================================= */
   #mode-menu-modal {
     display: none;
@@ -347,6 +347,27 @@
     color: #ced6e0;
     text-transform: uppercase;
     letter-spacing: 0.4px;
+  }
+  .auth-choice-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .auth-choice-btn {
+    flex-direction: row;
+    padding: 8px;
+    font-size: 11px;
+    border-radius: 10px;
+  }
+  .auth-choice-btn.active-mode {
+    background: #ff4757;
+    border-color: #ff6b81;
+    color: #ffffff;
+  }
+  #gmail-auth-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .mp-row {
     display: flex;
@@ -535,7 +556,7 @@
 <div id="editor-screen">
   <div class="canvas-section">
     <div class="game-header">PELEAS DE BOLAS COMBATE 💀</div>
-    <div class="account-badge" id="current-account-badge">Cuenta: invitado@local</div>
+    <div class="account-badge" id="current-account-badge">Modo: Invitado</div>
     <div id="canvas-wrapper">
       <canvas id="draw-canvas" width="240" height="240"></canvas>
     </div>
@@ -581,24 +602,32 @@
   </div>
 </div>
 
-<!-- MENÚ DE MODOS, PRIVACIDAD Y CUENTAS GMAIL -->
+<!-- MENÚ DE MODOS, PRIVACIDAD Y CUENTA (GMAIL / INVITADO) -->
 <div id="mode-menu-modal">
   <div class="mode-card">
     <div class="mode-title">MENÚ PRINCIPAL</div>
 
-    <!-- Cuentas guardadas por Gmail en este dispositivo -->
+    <!-- Dos opciones de cuenta: Iniciar sesión con Gmail o entrar como Invitado -->
     <div class="mp-box">
-      <div class="section-label">📧 Cuentas por Gmail (en este dispositivo)</div>
-      <div class="mp-row">
-        <select id="gmail-select" class="mp-input"></select>
-        <button id="switch-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px;">Cargar</button>
+      <div class="section-label">👤 Cuenta de Jugador</div>
+      <div class="auth-choice-row">
+        <button id="choose-gmail-btn" class="auth-choice-btn">📧 Iniciar con Gmail</button>
+        <button id="choose-guest-btn" class="auth-choice-btn active-mode">🕶️ Como Invitado</button>
       </div>
-      <div class="mp-row">
-        <input id="gmail-input" class="mp-input" type="email" placeholder="nuevo@gmail.com">
-        <button id="save-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px; background:#2ed573; color:#0e1410; border:none;">Guardar / Usar</button>
+
+      <div id="gmail-auth-panel" style="display:none;">
+        <div class="mp-row">
+          <select id="gmail-select" class="mp-input"></select>
+          <button id="switch-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px;">Entrar</button>
+        </div>
+        <div class="mp-row">
+          <input id="gmail-input" class="mp-input" type="email" placeholder="tu@gmail.com">
+          <button id="save-gmail-btn" style="flex-direction:row; padding:8px 10px; font-size:11px; background:#2ed573; color:#0e1410; border:none;">Iniciar</button>
+        </div>
       </div>
-      <div class="account-hint">
-        Cada Gmail guarda sus propios dibujos y ajustes aquí. Para sincronizar solo con un Gmail entre distintos celulares sin servidor propio, haría falta conectar una base de datos en la nube (como Firebase).
+
+      <div class="account-hint" id="account-mode-hint">
+        Jugando como Invitado: podés dibujar y combatir sin ingresar correo. Si elegís Gmail, se guarda y carga por correo en este dispositivo.
       </div>
     </div>
 
@@ -654,31 +683,23 @@
 
 <script>
 /* =========================================================
-   0. CUENTAS POR GMAIL, PRIVACIDAD Y BASE PARA FIREBASE
+   0. CUENTA (GMAIL / INVITADO) Y PRIVACIDAD
    ========================================================= */
-const ACCOUNTS_STORAGE_KEY = 'peleas_bolas_gmail_accounts_v1';
-const ACTIVE_GMAIL_KEY = 'peleas_bolas_active_gmail_v1';
-const LEGACY_SLOTS_KEY = 'peleas_bolas_slots_v1';
-
-// Activar en true cuando agregues la SDK y claves de Firebase
-const USE_FIREBASE = false;
-const FIREBASE_CONFIG = {
-  // apiKey: "...",
-  // authDomain: "...",
-  // projectId: "...",
-  // storageBucket: "...",
-  // messagingSenderId: "...",
-  // appId: "..."
-};
+const ACCOUNTS_STORAGE_KEY = 'peleas_bolas_accounts_v2';
+const SESSION_STORAGE_KEY = 'peleas_bolas_session_v2';
+const GUEST_KEY = 'invitado';
 
 let accountsStore = {};
-let currentGmail = 'invitado@local';
+let authType = 'guest'; // 'guest' | 'gmail'
+let activeGmail = '';
 let hideOtherSkins = false;
 
+function getActiveAccountKey() {
+  return authType === 'gmail' && activeGmail ? `gmail:${activeGmail}` : GUEST_KEY;
+}
+
 function normalizeGmail(raw) {
-  const cleaned = (raw || '').trim().toLowerCase();
-  if (!cleaned) return 'invitado@local';
-  return cleaned;
+  return (raw || '').trim().toLowerCase();
 }
 
 function createDefaultSlotsDataUrl() {
@@ -686,8 +707,6 @@ function createDefaultSlotsDataUrl() {
   tmp.width = 240;
   tmp.height = 240;
   const tctx = tmp.getContext('2d');
-  tctx.fillStyle = '#ffffff';
-  tctx.fillRect(0, 0, 240, 240);
   tctx.fillStyle = '#ff4757';
   tctx.fillRect(0, 0, 240, 240);
   tctx.fillStyle = '#ffffff';
@@ -722,59 +741,76 @@ function createShieldedRivalSkin() {
 const SHIELDED_RIVAL_DATA_URL = createShieldedRivalSkin();
 let rawRivalSkinDataUrl = null;
 
-function persistAccountsStore() {
+function persistSessionAndStore() {
   localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accountsStore));
-  localStorage.setItem(ACTIVE_GMAIL_KEY, currentGmail);
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ authType, activeGmail }));
 }
 
-// Hook listo para sincronizar la cuenta con Firebase cuando USE_FIREBASE sea true
-async function syncAccountWithCloud(_email, _accountData) {
-  if (!USE_FIREBASE) return;
-}
-
-function ensureAccountExists(email) {
-  const key = normalizeGmail(email);
-  if (!accountsStore[key]) {
-    const legacy = localStorage.getItem(LEGACY_SLOTS_KEY);
-    let initialSlots = [createDefaultSlotsDataUrl(), null, null, null];
-    if (legacy && Object.keys(accountsStore).length === 0) {
-      try {
-        const parsed = JSON.parse(legacy);
-        if (Array.isArray(parsed) && parsed.length === 4) {
-          initialSlots = parsed;
-        }
-      } catch (_) {}
-    }
-    accountsStore[key] = {
-      slots: initialSlots,
+function ensureAccountRecord(accountKey) {
+  if (!accountsStore[accountKey]) {
+    accountsStore[accountKey] = {
+      slots: [createDefaultSlotsDataUrl(), null, null, null],
       hideOtherSkins: false
     };
   }
-  return accountsStore[key];
+  return accountsStore[accountKey];
 }
 
 function syncCurrentAccountState() {
-  const acc = ensureAccountExists(currentGmail);
-  acc.slots = [...savedBalls];
-  acc.hideOtherSkins = hideOtherSkins;
-  persistAccountsStore();
-  syncAccountWithCloud(currentGmail, acc);
+  const key = getActiveAccountKey();
+  const rec = ensureAccountRecord(key);
+  rec.slots = [...savedBalls];
+  rec.hideOtherSkins = hideOtherSkins;
+  persistSessionAndStore();
 }
 
 function updateAccountUI() {
   const badge = document.getElementById('current-account-badge');
-  if (badge) badge.textContent = `Cuenta: ${currentGmail}`;
+  if (badge) {
+    badge.textContent = authType === 'gmail' && activeGmail
+      ? `Gmail: ${activeGmail}`
+      : 'Modo: Invitado';
+  }
+
+  const gmailBtn = document.getElementById('choose-gmail-btn');
+  const guestBtn = document.getElementById('choose-guest-btn');
+  const gmailPanel = document.getElementById('gmail-auth-panel');
+  const hint = document.getElementById('account-mode-hint');
+
+  if (gmailBtn && guestBtn) {
+    gmailBtn.classList.toggle('active-mode', authType === 'gmail');
+    guestBtn.classList.toggle('active-mode', authType === 'guest');
+  }
+  if (gmailPanel) {
+    gmailPanel.style.display = authType === 'gmail' ? 'flex' : 'none';
+  }
+  if (hint) {
+    hint.textContent = authType === 'gmail'
+      ? 'Sesión con Gmail activa: seleccioná o escribí tu correo para usar esa cuenta.'
+      : 'Modo Invitado activo: jugás sin correo. Podés cambiar a Iniciar con Gmail cuando quieras.';
+  }
 
   const select = document.getElementById('gmail-select');
   if (select) {
+    const savedGmails = Object.keys(accountsStore)
+      .filter(k => k.startsWith('gmail:'))
+      .map(k => k.replace(/^gmail:/, ''));
+
     select.innerHTML = '';
-    Object.keys(accountsStore).forEach(email => {
+    if (savedGmails.length === 0) {
       const opt = document.createElement('option');
-      opt.value = email;
-      opt.textContent = email;
-      if (email === currentGmail) opt.selected = true;
+      opt.value = '';
+      opt.textContent = 'Sin correos guardados';
       select.appendChild(opt);
-    });
+    } else {
+      savedGmails.forEach(mail => {
+        const opt = document.createElement('option');
+        opt.value = mail;
+        opt.textContent = mail;
+        if (mail === activeGmail) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
   }
 
   const hideBtn = document.getElementById('toggle-hide-rivals-btn');
@@ -795,22 +831,42 @@ function setRivalSkin(dataUrl) {
   applyRivalSkinVisibility();
 }
 
-function switchToGmail(email) {
-  if (typeof savedBalls !== 'undefined' && Array.isArray(savedBalls) && savedBalls.length === 4) {
+function switchToGuestMode() {
+  if (Array.isArray(savedBalls) && savedBalls.length === 4) {
     syncCurrentAccountState();
   }
-  currentGmail = normalizeGmail(email);
-  const acc = ensureAccountExists(currentGmail);
-  savedBalls = [...acc.slots];
-  hideOtherSkins = Boolean(acc.hideOtherSkins);
-  persistAccountsStore();
+  authType = 'guest';
+  const rec = ensureAccountRecord(GUEST_KEY);
+  savedBalls = [...rec.slots];
+  hideOtherSkins = Boolean(rec.hideOtherSkins);
+  persistSessionAndStore();
   updateAccountUI();
   if (typeof loadSlot === 'function') {
     loadSlot(0);
   }
 }
 
-function initAccountsSystem() {
+function loginWithGmail(rawEmail) {
+  const email = normalizeGmail(rawEmail);
+  if (!email) return;
+
+  if (Array.isArray(savedBalls) && savedBalls.length === 4) {
+    syncCurrentAccountState();
+  }
+
+  authType = 'gmail';
+  activeGmail = email;
+  const rec = ensureAccountRecord(`gmail:${email}`);
+  savedBalls = [...rec.slots];
+  hideOtherSkins = Boolean(rec.hideOtherSkins);
+  persistSessionAndStore();
+  updateAccountUI();
+  if (typeof loadSlot === 'function') {
+    loadSlot(0);
+  }
+}
+
+function initAccountSystem() {
   const rawStore = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
   if (rawStore) {
     try {
@@ -819,11 +875,27 @@ function initAccountsSystem() {
       accountsStore = {};
     }
   }
-  const savedActive = localStorage.getItem(ACTIVE_GMAIL_KEY);
-  currentGmail = normalizeGmail(savedActive || 'invitado@local');
-  const acc = ensureAccountExists(currentGmail);
-  hideOtherSkins = Boolean(acc.hideOtherSkins);
-  persistAccountsStore();
+
+  const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
+  if (rawSession) {
+    try {
+      const s = JSON.parse(rawSession);
+      if (s && s.authType === 'gmail' && s.activeGmail) {
+        authType = 'gmail';
+        activeGmail = normalizeGmail(s.activeGmail);
+      } else {
+        authType = 'guest';
+        activeGmail = '';
+      }
+    } catch (_) {
+      authType = 'guest';
+      activeGmail = '';
+    }
+  }
+
+  const rec = ensureAccountRecord(getActiveAccountKey());
+  hideOtherSkins = Boolean(rec.hideOtherSkins);
+  persistSessionAndStore();
   updateAccountUI();
 }
 
@@ -994,9 +1066,9 @@ drawCanvas.addEventListener('touchmove', drawMove, { passive: false });
 window.addEventListener('touchend', endDraw);
 
 function initSlots() {
-  initAccountsSystem();
-  const acc = ensureAccountExists(currentGmail);
-  savedBalls = [...acc.slots];
+  initAccountSystem();
+  const rec = ensureAccountRecord(getActiveAccountKey());
+  savedBalls = [...rec.slots];
   renderSlotsUI();
   loadSlot(0);
 }
@@ -1093,16 +1165,37 @@ document.getElementById('close-menu-btn').onclick = () => {
   closeModeMenu();
 };
 
+// Dos opciones de cuenta: Gmail o Invitado
+document.getElementById('choose-gmail-btn').onclick = () => {
+  authType = 'gmail';
+  if (!activeGmail) {
+    const firstSaved = Object.keys(accountsStore).find(k => k.startsWith('gmail:'));
+    if (firstSaved) {
+      loginWithGmail(firstSaved.replace(/^gmail:/, ''));
+      return;
+    }
+  } else {
+    loginWithGmail(activeGmail);
+    return;
+  }
+  persistSessionAndStore();
+  updateAccountUI();
+};
+
+document.getElementById('choose-guest-btn').onclick = () => {
+  switchToGuestMode();
+};
+
 document.getElementById('switch-gmail-btn').onclick = () => {
-  const selectedEmail = document.getElementById('gmail-select').value;
-  if (selectedEmail) switchToGmail(selectedEmail);
+  const selected = document.getElementById('gmail-select').value;
+  if (selected) loginWithGmail(selected);
 };
 
 document.getElementById('save-gmail-btn').onclick = () => {
   const input = document.getElementById('gmail-input');
   const email = input.value.trim();
   if (!email) return;
-  switchToGmail(email);
+  loginWithGmail(email);
   input.value = '';
 };
 
