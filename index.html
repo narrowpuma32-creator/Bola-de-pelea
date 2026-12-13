@@ -1,3 +1,7 @@
+Pues sigamos me gustaria los siguiente 
+Como que despues de cada batalla este el boton de ir a menu en vez de revancha por que cuando jugas en multijugador y si el jugador 1 gana y el jugador 2 se va pero el jugador 1 toca revancha se reinicia ña batalla pero el jugador 2 esta quiero y no quiero que lo usen para aprpvecjar y hacer puntos para mas adelante ademas quiero un boton en el menu que tape el dibujo o fotp de los otros jugadores por si hay cosas inofencivas
+Segui con el codigo
+Te paso el codigo que hibamos haciendo con el firebase y cuantas de google  para que lo edites y me lo pases asi  pones todo lo que te dije
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -421,22 +425,6 @@
     border: none;
     border-radius: 12px;
   }
-  .censor-toggle-btn {
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 10px 12px;
-    font-size: 12px;
-    background: #222232;
-    border: 1px solid #3e3e58;
-    border-radius: 12px;
-    color: #e2e8f0;
-  }
-  .censor-toggle-btn.active-censor {
-    background: #2b2342;
-    border-color: #a55eea;
-    color: #f3e8ff;
-    box-shadow: 0 0 10px rgba(165, 94, 234, 0.35);
-  }
   .mp-box {
     background: #101018;
     border: 1px solid #28283a;
@@ -713,11 +701,6 @@
     <button id="customize-ball-btn" class="mode-btn-custom">🎨 PERSONALIZAR TU BOLA</button>
     <button id="play-ai-btn" class="mode-btn-ai">🤖 PELEAR CONTRA LA IA</button>
 
-    <button id="toggle-hide-rivals-btn" class="censor-toggle-btn">
-      <span>🛡️ Tapar dibujos/fotos de otros</span>
-      <b id="hide-rivals-state">DESACTIVADO</b>
-    </button>
-
     <div class="mp-box">
       <div class="mode-btn-mp" style="pointer-events:none;">🌐 MULTIJUGADOR</div>
       <div class="mp-actions">
@@ -760,7 +743,7 @@
     <div id="gameover-subtext"></div>
     <div class="gameover-btns">
       <button id="rematch-btn" style="background:#2ed573; color:#111; border:none;">🔄 Revancha</button>
-      <button id="menu-btn" style="background:#ff4757; color:#fff; border:none;">🏠 Ir a Menú</button>
+      <button id="menu-btn" style="background:#ff4757; color:#fff; border:none;">🎨 Menú Principal</button>
     </div>
   </div>
 </div>
@@ -1322,47 +1305,6 @@ updateAccountBadge();
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
-const toggleHideRivalsBtn = document.getElementById('toggle-hide-rivals-btn');
-const hideRivalsState = document.getElementById('hide-rivals-state');
-
-let hideOtherPlayersArt = localStorage.getItem('peleas_bolas_hide_rivals_v1') === '1';
-
-function createMaskedSkin() {
-  const off = document.createElement('canvas');
-  off.width = 240; off.height = 240;
-  const octx = off.getContext('2d');
-  octx.fillStyle = '#252638';
-  octx.fillRect(0, 0, 240, 240);
-  octx.strokeStyle = '#a55eea';
-  octx.lineWidth = 10;
-  octx.beginPath();
-  octx.arc(120, 120, 72, 0, Math.PI * 2);
-  octx.stroke();
-  octx.fillStyle = '#f3e8ff';
-  octx.font = '900 56px sans-serif';
-  octx.textAlign = 'center';
-  octx.textBaseline = 'middle';
-  octx.fillText('🛡️', 120, 124);
-  return off.toDataURL();
-}
-
-const maskedSkinDataUrl = createMaskedSkin();
-
-function syncHideRivalsUI() {
-  hideRivalsState.textContent = hideOtherPlayersArt ? 'ACTIVADO' : 'DESACTIVADO';
-  toggleHideRivalsBtn.classList.toggle('active-censor', hideOtherPlayersArt);
-  if (rival && gameMode === 'mp') {
-    rival.img.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
-  }
-}
-
-toggleHideRivalsBtn.onclick = () => {
-  hideOtherPlayersArt = !hideOtherPlayersArt;
-  localStorage.setItem('peleas_bolas_hide_rivals_v1', hideOtherPlayersArt ? '1' : '0');
-  syncHideRivalsUI();
-};
-
-syncHideRivalsUI();
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 let gameMode = 'ai';
@@ -1574,8 +1516,7 @@ function setupConnectionListeners() {
 
     if (data.type === 'hello') {
       if (data.skin) {
-        rival.rawSkin = data.skin;
-        rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : data.skin;
+        rivalImg.src = data.skin;
       }
       if (data.nickname) {
         rivalNickname = data.nickname;
@@ -1606,6 +1547,10 @@ function setupConnectionListeners() {
     } else if (data.type === 'hit_you') {
       if (!player || player.invuln > 0 || !battleRunning) return;
       applyDamageToBall(player, data.dmg, data.isCrit, data.hitXRatio * arenaCanvas.width, data.hitYRatio * arenaCanvas.height, data.knockAngle, true);
+    } else if (data.type === 'rematch') {
+      if (!battleRunning) {
+        startBattle('mp');
+      }
     }
   });
 
@@ -1694,14 +1639,11 @@ function startBattle(mode = gameMode) {
   document.getElementById('player-label').textContent = playerNickname;
 
   if (gameMode === 'ai') {
-    const aiSkin = createAiSkin();
-    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : aiSkin;
+    rivalImg.src = createAiSkin();
     rivalNickname = 'IA RIVAL';
     document.getElementById('rival-label').textContent = rivalNickname;
   } else {
-    rivalImg.src = hideOtherPlayersArt ? maskedSkinDataUrl : (rival.rawSkin || maskedSkinDataUrl);
-    rivalNickname = rivalNickname || 'JUGADOR ONLINE';
-    document.getElementById('rival-label').textContent = rivalNickname;
+    document.getElementById('rival-label').textContent = rivalNickname || 'JUGADOR ONLINE';
   }
 
   editorScreen.style.display = 'none';
@@ -1760,7 +1702,6 @@ function startBattle(mode = gameMode) {
     dashBoostTimer: 0,
     invuln: 0,
     img: rivalImg,
-    rawSkin: rival.rawSkin || null,
     color: '#ff4757'
   };
 
@@ -2217,17 +2158,12 @@ function endBattle(playerWon, customText = null) {
   const overlay = document.getElementById('gameover-overlay');
   const txt = document.getElementById('gameover-text');
   const sub = document.getElementById('gameover-subtext');
-  const rematchBtn = document.getElementById('rematch-btn');
   const winnerName = playerWon ? playerNickname : rivalNickname;
   const loserName = playerWon ? rivalNickname : playerNickname;
 
   txt.textContent = customText || (playerWon ? `🏆 ¡GANÓ ${winnerName}!` : `💀 GANÓ ${winnerName}`);
   txt.style.color = playerWon ? '#2ed573' : '#ff4757';
-  sub.textContent = gameMode === 'mp'
-    ? `${winnerName} venció a ${loserName} (Fin de partida multijugador)`
-    : `${winnerName} venció a ${loserName}`;
-
-  rematchBtn.style.display = gameMode === 'mp' ? 'none' : 'inline-flex';
+  sub.textContent = `${winnerName} venció a ${loserName}`;
   overlay.style.display = 'flex';
 }
 
@@ -2453,8 +2389,10 @@ function battleLoop(now) {
 }
 
 document.getElementById('rematch-btn').onclick = () => {
-  if (gameMode === 'mp') return;
-  startBattle('ai');
+  if (gameMode === 'mp' && conn && conn.open) {
+    conn.send({ type: 'rematch' });
+  }
+  startBattle(gameMode);
 };
 
 function returnToEditor() {
