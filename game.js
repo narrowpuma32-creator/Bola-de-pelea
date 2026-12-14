@@ -49,6 +49,7 @@ const authStepLogin = document.getElementById('auth-step-login');
 const authStepNick = document.getElementById('auth-step-nick');
 const authMsg = document.getElementById('auth-msg');
 const accountNameDisplay = document.getElementById('account-name-display');
+const menuAccountName = document.getElementById('menu-account-name');
 
 const NUM_SLOTS = 4;
 let savedBalls = [null, null, null, null];
@@ -63,6 +64,7 @@ function getStorageKeyForUser(user = currentUser, guest = isGuestSession) {
 
 function updateAccountBadge() {
   accountNameDisplay.textContent = playerNickname;
+  if (menuAccountName) menuAccountName.textContent = playerNickname;
   document.getElementById('player-label').textContent = playerNickname;
 }
 
@@ -145,6 +147,7 @@ async function loadCloudProfile(uid) {
         renderSlotsUI();
         loadSlot(currentSlot, false);
         authModal.style.display = 'none';
+        openModeMenu();
         return;
       }
     }
@@ -245,6 +248,7 @@ document.getElementById('guest-play-btn').onclick = () => {
   initSlotsForCurrentContext();
   loadSlot(0, false);
   authModal.style.display = 'none';
+  openModeMenu();
 };
 
 document.getElementById('account-pill').onclick = () => {
@@ -323,6 +327,7 @@ document.getElementById('save-nickname-btn').onclick = async () => {
     hasPermanentNick = true;
     updateAccountBadge();
     authModal.style.display = 'none';
+    openModeMenu();
   } catch (err) {
     if (err.message === 'NAME_TAKEN') {
       authMsg.textContent = `El nombre "${chosenName}" ya está ocupado por otro jugador.`;
@@ -580,6 +585,7 @@ function renderSlotsUI() {
   row.innerHTML = '';
   for (let i = 0; i < NUM_SLOTS; i++) {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'slot-btn' + (i === currentSlot ? ' selected-slot' : '');
     if (savedBalls[i]) {
       const img = document.createElement('img');
@@ -600,10 +606,11 @@ loadSlot(0, false);
 updateAccountBadge();
 
 /* =========================================================
-   2. MENÚ PRINCIPAL, COLA EN FIRESTORE Y P2P FLUIDO
+   2. MENÚ PRINCIPAL, DESPLIEGUE MULTIJUGADOR Y P2P
    ========================================================= */
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpPanel = document.getElementById('mp-panel');
+const toggleMpBtn = document.getElementById('toggle-mp-btn');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
 
@@ -621,11 +628,15 @@ let rivalWantsRematch = false;
 let rivalLeftGameOver = false;
 
 function setMpStatus(msg) {
-  mpStatus.textContent = msg;
+  if (mpStatus) mpStatus.textContent = msg;
 }
 
 function setMpPanelOpen(open) {
-  mpPanel.style.display = open ? 'flex' : 'none';
+  if (!mpPanel) return;
+  mpPanel.classList.toggle('open', Boolean(open));
+  if (toggleMpBtn) {
+    toggleMpBtn.textContent = open ? '🌐 MULTIJUGADOR ▴' : '🌐 MULTIJUGADOR ▾';
+  }
 }
 
 function clearMatchRetry() {
@@ -675,16 +686,15 @@ function closeModeMenu() {
 }
 
 document.getElementById('open-menu-btn').onclick = openModeMenu;
-document.getElementById('toggle-mp-btn').onclick = () => {
-  const isOpen = mpPanel.style.display === 'flex';
-  setMpPanelOpen(!isOpen);
-};
+
+if (toggleMpBtn) {
+  toggleMpBtn.onclick = () => {
+    const isCurrentlyOpen = mpPanel.classList.contains('open');
+    setMpPanelOpen(!isCurrentlyOpen);
+  };
+}
+
 document.getElementById('customize-ball-btn').onclick = () => {
-  cleanupPeer(true);
-  setMpPanelOpen(false);
-  closeModeMenu();
-};
-document.getElementById('close-menu-btn').onclick = () => {
   cleanupPeer(true);
   setMpPanelOpen(false);
   closeModeMenu();
@@ -1797,23 +1807,17 @@ document.getElementById('rematch-btn').onclick = () => {
   startBattle('ai');
 };
 
-function returnToEditor() {
-  battleRunning = false;
-  if (animFrameId) cancelAnimationFrame(animFrameId);
-  cleanupPeer(true);
-  battleScreen.style.display = 'none';
-  editorScreen.style.display = 'flex';
-}
-
-document.getElementById('exit-battle-btn').onclick = returnToEditor;
-document.getElementById('menu-btn').onclick = () => {
+function returnToMainMenuFromBattle() {
   battleRunning = false;
   if (animFrameId) cancelAnimationFrame(animFrameId);
   cleanupPeer(true);
   battleScreen.style.display = 'none';
   editorScreen.style.display = 'flex';
   openModeMenu();
-};
+}
+
+document.getElementById('exit-battle-btn').onclick = returnToMainMenuFromBattle;
+document.getElementById('menu-btn').onclick = returnToMainMenuFromBattle;
 
 window.addEventListener('resize', () => {
   if (battleRunning) {
