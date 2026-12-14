@@ -31,11 +31,11 @@ html, body {
 
 .auth-card {
   width: 100%;
-  max-width: 390px;
+  max-width: 400px;
   background: #171722;
   border: 2px solid #35354b;
-  border-radius: 18px;
-  padding: 20px 18px;
+  border-radius: 20px;
+  padding: 22px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -44,7 +44,7 @@ html, body {
 }
 
 .auth-title {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 900;
   color: #ff4757;
 }
@@ -96,6 +96,180 @@ html, body {
   color: #ffdd59;
   min-height: 18px;
   word-break: break-word;
+}
+
+/* =========================================================
+   MENÚ PRINCIPAL GRANDE Y ORDENADO
+   ========================================================= */
+#mode-menu-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at top, #1f1f32 0%, #0b0b12 100%);
+  z-index: 45;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.mode-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: 96dvh;
+  overflow-y: auto;
+  background: #171724;
+  border: 2.5px solid #3b3b56;
+  border-radius: 24px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
+}
+
+.mode-hero-badge {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-align: center;
+  color: #ff6b81;
+  text-transform: uppercase;
+}
+
+.mode-title {
+  font-size: 26px;
+  font-weight: 950;
+  text-align: center;
+  color: #ffffff;
+  letter-spacing: 0.6px;
+  line-height: 1.1;
+}
+
+.menu-player-tag {
+  align-self: center;
+  background: #101018;
+  border: 1px solid #2e2e46;
+  color: #7bed9f;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 14px;
+  border-radius: 999px;
+}
+
+.mode-btn-ai {
+  flex-direction: row;
+  min-height: 54px;
+  padding: 13px 16px;
+  font-size: 16px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #2ed573, #20bf6b);
+  color: #0c140f;
+  border: none;
+  border-radius: 15px;
+  box-shadow: 0 6px 18px rgba(46, 213, 115, 0.28);
+}
+
+.mode-btn-mp {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 13px 18px;
+  font-size: 16px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #1e90ff, #3742fa);
+  color: #ffffff;
+  border: none;
+  border-radius: 15px;
+  box-shadow: 0 6px 18px rgba(30, 144, 255, 0.3);
+}
+
+.mode-btn-custom {
+  flex-direction: row;
+  min-height: 52px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffa502, #ff7f50);
+  color: #111118;
+  border: none;
+  border-radius: 15px;
+  box-shadow: 0 6px 18px rgba(255, 165, 2, 0.25);
+}
+
+.mp-box {
+  background: #101019;
+  border: 1.5px solid #2d2d44;
+  border-radius: 15px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.mp-btn-create {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #22334d;
+  border-color: #3b6998;
+  border-radius: 12px;
+}
+
+.mp-btn-match {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #1f4037;
+  border-color: #2ed573;
+  color: #eafff2;
+  border-radius: 12px;
+}
+
+.mp-row {
+  display: flex;
+  gap: 8px;
+}
+
+.mp-input {
+  flex: 1;
+  min-height: 40px;
+  background: #1c1c29;
+  border: 1px solid #3c3c54;
+  border-radius: 10px;
+  color: #fff;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.mp-btn-join {
+  flex-direction: row;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 10px;
+}
+
+.mp-status {
+  font-size: 12px;
+  color: #dfe4ea;
+  text-align: center;
+  min-height: 18px;
+  font-weight: 700;
 }
 
 /* =========================================================
@@ -240,11 +414,16 @@ button {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  transition: transform 0.08s, background 0.15s;
+  transition: transform 0.08s, background 0.15s, opacity 0.15s;
 }
 
-button:active {
+button:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 button.active-tool {
@@ -376,136 +555,13 @@ input[type="range"]::-webkit-slider-thumb {
   min-width: 130px;
   height: 42px;
   flex-direction: row;
-  background: linear-gradient(135deg, #ff4757, #ff6348);
+  background: linear-gradient(135deg, #3742fa, #1e90ff);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   border-radius: 12px;
-  letter-spacing: 0.6px;
-  border: 2px solid #ffffff;
-  box-shadow: 0 4px 14px rgba(255, 71, 87, 0.5);
-}
-
-/* =========================================================
-   MENÚ PRINCIPAL Y MULTIJUGADOR
-   ========================================================= */
-#mode-menu-modal {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(8, 8, 14, 0.9);
-  z-index: 40;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.mode-card {
-  width: 100%;
-  max-width: 380px;
-  background: #171722;
-  border: 2px solid #35354b;
-  border-radius: 18px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-}
-
-.mode-title {
-  font-size: 18px;
-  font-weight: 900;
-  text-align: center;
-  color: #ffffff;
-}
-
-.mode-btn-custom {
-  flex-direction: row;
-  padding: 11px;
-  font-size: 13px;
-  background: linear-gradient(135deg, #ffa502, #ff7f50);
-  color: #111118;
-  border: none;
-  border-radius: 12px;
-}
-
-.mode-btn-ai {
-  flex-direction: row;
-  padding: 11px;
-  font-size: 13px;
-  background: linear-gradient(135deg, #2ed573, #20bf6b);
-  color: #0e1410;
-  border: none;
-  border-radius: 12px;
-}
-
-.mode-btn-mp {
-  flex-direction: row;
-  padding: 11px;
-  font-size: 13px;
-  background: linear-gradient(135deg, #1e90ff, #3742fa);
-  color: #ffffff;
-  border: none;
-  border-radius: 12px;
-}
-
-.mp-box {
-  background: #101018;
-  border: 1px solid #28283a;
-  border-radius: 12px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mp-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.mp-btn-create {
-  flex-direction: row;
-  padding: 9px 8px;
-  font-size: 12px;
-  background: #22334d;
-  border-color: #3b6998;
-}
-
-.mp-btn-match {
-  flex-direction: row;
-  padding: 9px 8px;
-  font-size: 12px;
-  background: #1f4037;
-  border-color: #2ed573;
-  color: #eafff2;
-}
-
-.mp-row {
-  display: flex;
-  gap: 8px;
-}
-
-.mp-input {
-  flex: 1;
-  background: #1c1c29;
-  border: 1px solid #3c3c54;
-  border-radius: 9px;
-  color: #fff;
-  padding: 8px 10px;
-  font-size: 13px;
-  text-transform: uppercase;
-  outline: none;
-}
-
-.mp-status {
-  font-size: 12px;
-  color: #ced6e0;
-  text-align: center;
-  min-height: 16px;
-  font-weight: 700;
+  letter-spacing: 0.4px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
 }
 
 @media (orientation: portrait) {
@@ -630,7 +686,7 @@ input[type="range"]::-webkit-slider-thumb {
   display: none;
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgba(0, 0, 0, 0.84);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -653,6 +709,14 @@ input[type="range"]::-webkit-slider-thumb {
   text-align: center;
 }
 
+.rematch-status {
+  font-size: 13px;
+  font-weight: 800;
+  color: #70a1ff;
+  text-align: center;
+  min-height: 20px;
+}
+
 .gameover-btns {
   display: flex;
   gap: 12px;
@@ -664,6 +728,24 @@ input[type="range"]::-webkit-slider-thumb {
 .gameover-btns button {
   flex-direction: row;
   font-size: 14px;
-  padding: 11px 20px;
-  border-radius: 12px;
+  padding: 12px 20px;
+  border-radius: 13px;
+  font-weight: 900;
+}
+
+.rematch-btn {
+  background: #2ed573;
+  color: #111;
+  border: none;
+}
+
+.rematch-btn.voted {
+  background: #ffa502;
+  color: #111;
+}
+
+.menu-return-btn {
+  background: #ff4757;
+  color: #fff;
+  border: none;
 }
