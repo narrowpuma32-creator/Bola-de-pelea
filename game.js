@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithRedirect,
   signInWithPopup,
+  signOut,
   getRedirectResult,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -43,6 +44,7 @@ let hasPermanentNick = false;
 let playerNickname = 'INVITADO';
 let rivalNickname = 'IA RIVAL';
 let cloudSaveTimeout = null;
+let isSwitchingAccount = false;
 
 const authModal = document.getElementById('auth-modal');
 const authStepLogin = document.getElementById('auth-step-login');
@@ -50,10 +52,17 @@ const authStepNick = document.getElementById('auth-step-nick');
 const authMsg = document.getElementById('auth-msg');
 const accountNameDisplay = document.getElementById('account-name-display');
 const menuPlayerTag = document.getElementById('menu-player-tag');
+const autosaveStatus = document.getElementById('autosave-status');
 
 const NUM_SLOTS = 4;
 let savedBalls = [null, null, null, null];
 let currentSlot = 0;
+
+function setAutosaveLabel(text, ok = true) {
+  if (!autosaveStatus) return;
+  autosaveStatus.textContent = text;
+  autosaveStatus.style.color = ok ? '#a3f7c2' : '#ffdd59';
+}
 
 function getStorageKeyForUser(user = currentUser, guest = isGuestSession) {
   if (user && user.uid && !guest) {
@@ -128,7 +137,7 @@ function validatePlayerName(raw) {
 function openMainMenuAfterAuth() {
   authModal.style.display = 'none';
   document.getElementById('editor-screen').style.display = 'none';
-  openModeMenu();
+  openModeMenu(false);
 }
 
 async function loadCloudProfile(uid) {
@@ -152,6 +161,7 @@ async function loadCloudProfile(uid) {
         }
         renderSlotsUI();
         loadSlot(currentSlot, false);
+        setAutosaveLabel('💾 Nube sincronizada');
         openMainMenuAfterAuth();
         return;
       }
@@ -170,21 +180,30 @@ async function loadCloudProfile(uid) {
   }
 }
 
-function scheduleCloudSave() {
+async function flushCloudSaveNow() {
   if (!firebaseReady || !db || !currentUser || !hasPermanentNick || isGuestSession) return;
+  try {
+    const compactBalls = savedBalls.map(b => b || null);
+    await setDoc(doc(db, 'users', currentUser.uid), {
+      nickname: playerNickname,
+      balls: compactBalls,
+      updatedAt: Date.now()
+    }, { merge: true });
+    setAutosaveLabel('💾 Guardado en nube');
+  } catch (e) {
+    console.error('Error guardando dibujos en la nube:', e);
+    setAutosaveLabel('⚠️ Guardado local', false);
+  }
+}
+
+function scheduleCloudSave() {
+  setAutosaveLabel('💾 Guardando...');
+  if (!firebaseReady || !db || !currentUser || !hasPermanentNick || isGuestSession) {
+    setAutosaveLabel('💾 Guardado local');
+    return;
+  }
   clearTimeout(cloudSaveTimeout);
-  cloudSaveTimeout = setTimeout(async () => {
-    try {
-      const compactBalls = savedBalls.map(b => b || null);
-      await setDoc(doc(db, 'users', currentUser.uid), {
-        nickname: playerNickname,
-        balls: compactBalls,
-        updatedAt: Date.now()
-      }, { merge: true });
-    } catch (e) {
-      console.error('Error guardando dibujos en la nube:', e);
-    }
-  }, 900);
+  cloudSaveTimeout = setTimeout(flushCloudSaveNow, 450);
 }
 
 if (firebaseReady && auth) {
@@ -205,6 +224,7 @@ if (firebaseReady && auth) {
         updateAccountBadge();
       }
       isGuestSession = false;
+      isSwitchingAccount = false;
       await loadCloudProfile(user.uid);
     } else if (!isGuestSession) {
       hasPermanentNick = false;
@@ -214,13 +234,16 @@ if (firebaseReady && auth) {
       loadSlot(0, false);
       authStepLogin.style.display = 'block';
       authStepNick.style.display = 'none';
-      authMsg.textContent = '';
+      authMsg.textContent = isSwitchingAccount ? 'Elige otra cuenta de Google.' : '';
+      document.getElementById('mode-menu-modal').style.display = 'none';
+      document.getElementById('editor-screen').style.display = 'none';
+      document.getElementById('battle-screen').style.display = 'none';
       authModal.style.display = 'flex';
     }
   });
 }
 
-document.getElementById('google-signin-btn').onclick = async () => {
+async function triggerGoogleLoginFlow() {
   if (!firebaseReady || !auth) {
     authMsg.textContent = 'Error con Firebase.';
     return;
@@ -243,15 +266,45 @@ document.getElementById('google-signin-btn').onclick = async () => {
       authMsg.textContent = `No se pudo iniciar sesión: ${popupErr.code || popupErr.message}`;
     }
   }
+}
+
+document.getElementById('google-signin-btn').onclick = triggerGoogleLoginFlow;
+
+document.getElementById('switch-account-btn').onclick = async () => {
+  saveCurrentSlot(true);
+  await flushCloudSaveNow();
+  cleanupPeer(true);
+  isSwitchingAccount = true;
+  isGuestSession = false;
+  hasPermanentNick = false;
+  playerNickname = 'INVITADO';
+  updateAccountBadge();
+
+  if (firebaseReady && auth && auth.currentUser) {
+    try {
+      await signOut(auth);
+    } catch (_) {}
+  }
+
+  document.getElementById('mode-menu-modal').style.display = 'none';
+  document.getElementById('editor-screen').style.display = 'none';
+  document.getElementById('battle-screen').style.display = 'none';
+  authStepLogin.style.display = 'block';
+  authStepNick.style.display = 'none';
+  authMsg.textContent = 'Selecciona o inicia sesión con otra cuenta de Google.';
+  authModal.style.display = 'flex';
+  await triggerGoogleLoginFlow();
 };
 
 document.getElementById('guest-play-btn').onclick = () => {
+  isSwitchingAccount = false;
   isGuestSession = true;
   hasPermanentNick = false;
   playerNickname = 'INVITADO';
   updateAccountBadge();
   initSlotsForCurrentContext();
   loadSlot(0, false);
+  setAutosaveLabel('💾 Guardado local');
   openMainMenuAfterAuth();
 };
 
@@ -330,6 +383,7 @@ document.getElementById('save-nickname-btn').onclick = async () => {
     playerNickname = chosenName;
     hasPermanentNick = true;
     updateAccountBadge();
+    setAutosaveLabel('💾 Guardado en nube');
     openMainMenuAfterAuth();
   } catch (err) {
     if (err.message === 'NAME_TAKEN') {
@@ -347,7 +401,7 @@ document.getElementById('save-nickname-btn').onclick = async () => {
 };
 
 /* =========================================================
-   1. EDITOR DE PELOTA, HSV Y SLOTS
+   1. EDITOR DE PELOTA, HSV, AUTOGUARDADO Y SLOTS
    ========================================================= */
 const drawCanvas = document.getElementById('draw-canvas');
 const ctx = drawCanvas.getContext('2d');
@@ -560,7 +614,9 @@ function initSlotsForCurrentContext() {
 
 function saveCurrentSlot(syncCloud = true) {
   savedBalls[currentSlot] = getCompactSlotDataUrl();
-  localStorage.setItem(getStorageKeyForUser(), JSON.stringify(savedBalls));
+  try {
+    localStorage.setItem(getStorageKeyForUser(), JSON.stringify(savedBalls));
+  } catch (_) {}
   renderSlotsUI();
   if (syncCloud) scheduleCloudSave();
 }
@@ -599,6 +655,10 @@ function renderSlotsUI() {
   }
 }
 
+window.addEventListener('pagehide', () => {
+  saveCurrentSlot(false);
+});
+
 initQuickColors();
 updateColorFromHSV();
 initSlotsForCurrentContext();
@@ -606,16 +666,19 @@ loadSlot(0, false);
 updateAccountBadge();
 
 /* =========================================================
-   2. MENÚ PRINCIPAL DESPLEGABLE, COLA EN FIRESTORE Y P2P
+   2. MENÚ PRINCIPAL, MODO PC, COLA FIRESTORE Y P2P RÁPIDO
    ========================================================= */
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpPanel = document.getElementById('mp-panel');
 const mpArrow = document.getElementById('mp-arrow');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
+const pcModeBtn = document.getElementById('pc-mode-btn');
+const pcModeLabel = document.getElementById('pc-mode-label');
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 let gameMode = 'ai';
+let pcControlsEnabled = localStorage.getItem('peleas_bolas_pc_mode') === '1';
 let peer = null;
 let conn = null;
 let isHost = false;
@@ -623,11 +686,27 @@ let netSyncTimer = 0;
 let matchRetryTimer = null;
 let activeQueueRoomCode = null;
 let mpPanelOpen = false;
+let mouseAimPos = { x: 0, y: 0 };
+let hasMouseAim = false;
 
-// Estado de revancha (1/2) y desconexión del rival
 let myRematchVoted = false;
 let rivalRematchVoted = false;
 let rivalLeftMatch = false;
+
+function updatePcModeUI() {
+  pcModeLabel.textContent = pcControlsEnabled ? 'ON' : 'OFF';
+  pcModeBtn.classList.toggle('pc-active', pcControlsEnabled);
+  try {
+    localStorage.setItem('peleas_bolas_pc_mode', pcControlsEnabled ? '1' : '0');
+  } catch (_) {}
+}
+
+pcModeBtn.onclick = () => {
+  pcControlsEnabled = !pcControlsEnabled;
+  updatePcModeUI();
+};
+
+updatePcModeUI();
 
 function setMpStatus(msg) {
   mpStatus.textContent = msg;
@@ -685,10 +764,13 @@ function cleanupPeer(sendLeaveNotice = true) {
   rivalRematchVoted = false;
 }
 
-function openModeMenu() {
-  saveCurrentSlot();
+function openModeMenu(shouldSave = true) {
+  if (shouldSave) {
+    saveCurrentSlot(true);
+  }
   cleanupPeer(true);
   updateAccountBadge();
+  updatePcModeUI();
   setMpPanelVisible(false);
   setMpStatus('Elige crear sala, unirse o buscar partida');
   document.getElementById('editor-screen').style.display = 'none';
@@ -703,7 +785,7 @@ function openBallEditor() {
   document.getElementById('editor-screen').style.display = 'flex';
 }
 
-document.getElementById('open-menu-btn').onclick = openModeMenu;
+document.getElementById('open-menu-btn').onclick = () => openModeMenu(true);
 document.getElementById('customize-ball-btn').onclick = openBallEditor;
 
 function generateRoomCode() {
@@ -729,7 +811,14 @@ function hostMultiplayerRoom(customCode, isQuickMatch = false) {
   isHost = true;
   setMpStatus(isQuickMatch ? `Esperando rival en cola (${code})...` : `Sala ${code} creada. Esperando rival...`);
 
-  peer = new Peer(`PBC-SALA-${code}`);
+  peer = new Peer(`PBC-SALA-${code}`, {
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  });
 
   peer.on('open', async () => {
     if (isQuickMatch && firebaseReady && db && currentUser && !isGuestSession) {
@@ -778,7 +867,14 @@ function joinMultiplayerRoom(targetCode, isQuickMatch = false, slotIndex = 0) {
   isHost = false;
   setMpStatus(isQuickMatch ? `Buscando partida en ${code}...` : `Uniéndose a ${code}...`);
 
-  peer = new Peer();
+  peer = new Peer({
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  });
 
   peer.on('open', () => {
     conn = peer.connect(`PBC-SALA-${code}`, { reliable: true });
@@ -793,7 +889,7 @@ function joinMultiplayerRoom(targetCode, isQuickMatch = false, slotIndex = 0) {
       } else {
         matchRetryTimer = setTimeout(() => {
           joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[nextIdx], true, nextIdx);
-        }, 350);
+        }, 250);
       }
     } else {
       setMpStatus(err.type === 'peer-unavailable'
@@ -853,7 +949,7 @@ function updateRematchUI() {
     rematchBtn.disabled = true;
     rematchBtn.classList.remove('voted');
     rematchBtn.textContent = '🚫 Sin Revancha';
-    statusEl.textContent = `${rivalNickname} volvió al menú principal.`;
+    statusEl.textContent = `${rivalNickname} salió de la partida.`;
     return;
   }
 
@@ -871,7 +967,8 @@ function updateRematchUI() {
   }
 }
 
-function handleRivalExitDuringGameOver() {
+function awardAutoDisconnectWin() {
+  if (rivalLeftMatch) return;
   rivalLeftMatch = true;
   if (rival) {
     rival.hp = 0;
@@ -879,7 +976,11 @@ function handleRivalExitDuringGameOver() {
     rival.vy = 0;
   }
   updateBattleHUD();
-  updateRematchUI();
+  if (battleRunning) {
+    endBattle(true, `🏆 ¡VICTORIA AUTOMÁTICA! ${rivalNickname} se desconectó`);
+  } else {
+    updateRematchUI();
+  }
 }
 
 function setupConnectionListeners() {
@@ -917,6 +1018,13 @@ function setupConnectionListeners() {
       rival.vy = data.nvy * h;
       rival.targetAngle = data.stickAngle;
       rival.dashBoostTimer = data.dashBoostTimer || 0;
+      if (typeof data.hp === 'number') {
+        rival.hp = Math.max(0, Math.min(rival.maxHp, data.hp));
+        updateBattleHUD();
+        if (rival.hp <= 0 && battleRunning) {
+          endBattle(true);
+        }
+      }
     } else if (data.type === 'dash') {
       if (!rival || rivalLeftMatch || !arenaCanvas.width || !arenaCanvas.height) return;
       const dashSpeed = Math.max(arenaCanvas.width, arenaCanvas.height) * 1.1;
@@ -929,6 +1037,12 @@ function setupConnectionListeners() {
     } else if (data.type === 'hit_you') {
       if (!player || player.invuln > 0 || !battleRunning || rivalLeftMatch) return;
       applyDamageToBall(player, data.dmg, data.isCrit, data.hitXRatio * arenaCanvas.width, data.hitYRatio * arenaCanvas.height, data.knockAngle, true);
+    } else if (data.type === 'ko_sync') {
+      if (battleRunning && !rivalLeftMatch) {
+        rival.hp = 0;
+        updateBattleHUD();
+        endBattle(true);
+      }
     } else if (data.type === 'rematch_vote') {
       rivalRematchVoted = true;
       if (myRematchVoted && rivalRematchVoted && !rivalLeftMatch) {
@@ -937,19 +1051,19 @@ function setupConnectionListeners() {
         updateRematchUI();
       }
     } else if (data.type === 'rival_left') {
-      if (battleRunning && gameMode === 'mp') {
-        endBattle(true, `🏆 ¡${playerNickname} GANÓ (RIVAL SALIÓ)!`);
-      } else if (gameMode === 'mp') {
-        handleRivalExitDuringGameOver();
-      }
+      awardAutoDisconnectWin();
     }
   });
 
   conn.on('close', () => {
-    if (battleRunning && gameMode === 'mp') {
-      endBattle(true, `🏆 ¡${playerNickname} GANÓ (RIVAL DESCONECTADO)!`);
-    } else if (gameMode === 'mp') {
-      handleRivalExitDuringGameOver();
+    if (gameMode === 'mp') {
+      awardAutoDisconnectWin();
+    }
+  });
+
+  conn.on('error', () => {
+    if (gameMode === 'mp') {
+      awardAutoDisconnectWin();
     }
   });
 }
@@ -973,7 +1087,7 @@ document.getElementById('play-ai-btn').onclick = () => {
 };
 
 /* =========================================================
-   3. MOTOR DE BATALLA (IA + MULTIJUGADOR SUAVIZADO)
+   3. MOTOR DE BATALLA (PC + MÓVIL + IA + MULTIJUGADOR)
    ========================================================= */
 const editorScreen = document.getElementById('editor-screen');
 const battleScreen = document.getElementById('battle-screen');
@@ -1025,13 +1139,34 @@ function createAiSkin() {
   return off.toDataURL();
 }
 
+function aimPlayerTowardsMouse() {
+  if (!battleRunning || !player || typeof player.x !== 'number') return;
+  const dx = mouseAimPos.x - player.x;
+  const dy = mouseAimPos.y - player.y;
+  if (Math.hypot(dx, dy) > 2) {
+    player.stickAngle = Math.atan2(dy, dx);
+  }
+}
+
+function performPcSpaceDash() {
+  if (!battleRunning || !player || player.dashCooldown > 0) return;
+  if (hasMouseAim) {
+    aimPlayerTowardsMouse();
+  }
+  const angle = player.stickAngle;
+  triggerDash(player, angle);
+  if (gameMode === 'mp' && conn && conn.open) {
+    conn.send({ type: 'dash', angle });
+  }
+}
+
 function startBattle(mode = gameMode) {
   gameMode = mode;
   myRematchVoted = false;
   rivalRematchVoted = false;
   rivalLeftMatch = false;
 
-  saveCurrentSlot();
+  saveCurrentSlot(true);
   playerImg.src = drawCanvas.toDataURL();
   document.getElementById('player-label').textContent = playerNickname;
 
@@ -1079,6 +1214,10 @@ function startBattle(mode = gameMode) {
     img: playerImg,
     color: '#2ed573'
   };
+
+  if (!hasMouseAim) {
+    mouseAimPos = { x: w * 0.5, y: h * 0.5 };
+  }
 
   const rAngle = Math.PI + (Math.random() - 0.5) * 1.2;
   rival = {
@@ -1190,17 +1329,41 @@ arenaCanvas.addEventListener('touchend', (e) => {
 });
 
 arenaCanvas.addEventListener('mousemove', (e) => {
+  const rect = arenaCanvas.getBoundingClientRect();
+  mouseAimPos = {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+  hasMouseAim = true;
   if (!battleRunning) return;
-  player.stickAngle = Math.atan2(e.clientY - player.y, e.clientX - player.x);
+  aimPlayerTowardsMouse();
 });
 
 arenaCanvas.addEventListener('mousedown', (e) => {
   if (!battleRunning) return;
-  if (player.dashCooldown <= 0) {
-    const angle = Math.atan2(e.clientY - player.y, e.clientX - player.x);
+  const rect = arenaCanvas.getBoundingClientRect();
+  mouseAimPos = {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+  hasMouseAim = true;
+  aimPlayerTowardsMouse();
+
+  if (!pcControlsEnabled && player.dashCooldown <= 0) {
+    const angle = Math.atan2(mouseAimPos.y - player.y, mouseAimPos.x - player.x);
     triggerDash(player, angle);
     if (gameMode === 'mp' && conn && conn.open) {
       conn.send({ type: 'dash', angle });
+    }
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (!pcControlsEnabled || !battleRunning) return;
+  if (e.code === 'Space' || e.key === ' ') {
+    e.preventDefault();
+    if (!e.repeat) {
+      performPcSpaceDash();
     }
   }
 });
@@ -1239,14 +1402,14 @@ function updateRemoteRivalSmooth(dt) {
   rival.targetX = Math.max(rival.r, Math.min(w - rival.r, rival.targetX + rival.vx * dt));
   rival.targetY = Math.max(rival.r, Math.min(h - rival.r, rival.targetY + rival.vy * dt));
 
-  const lerpFactor = Math.min(1, dt * 16);
+  const lerpFactor = Math.min(1, dt * 20);
   rival.x += (rival.targetX - rival.x) * lerpFactor;
   rival.y += (rival.targetY - rival.y) * lerpFactor;
 
   let angDiff = rival.targetAngle - rival.stickAngle;
   while (angDiff > Math.PI) angDiff -= Math.PI * 2;
   while (angDiff < -Math.PI) angDiff += Math.PI * 2;
-  rival.stickAngle += angDiff * Math.min(1, dt * 18);
+  rival.stickAngle += angDiff * Math.min(1, dt * 22);
 
   let stepDiff = rival.stickAngle - rival.prevStickAngle;
   while (stepDiff > Math.PI) stepDiff -= Math.PI * 2;
@@ -1465,18 +1628,38 @@ function applyDamageToBall(defender, finalDmg, isCrit, hitX, hitY, knockAngle, f
   if (rivalLeftMatch) return;
   defender.hp = Math.max(0, Math.round((defender.hp - finalDmg) * 10) / 10);
   defender.invuln = 0.42;
-  screenShake = isCrit ? 12 : 5;
+  screenShake = isCrit ? 13 : 6;
 
   const knockForce = Math.max(arenaCanvas.width, arenaCanvas.height) * (isCrit ? 0.85 : 0.62);
   defender.vx = Math.cos(knockAngle) * knockForce;
   defender.vy = Math.sin(knockAngle) * knockForce;
 
   spawnSparks(hitX, hitY, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 28 : 16);
-  const dmgLabel = isCrit ? `💥 -${finalDmg.toFixed(1)}!` : `-${finalDmg.toFixed(1)}`;
-  const dmgColor = isCrit ? '#ffdd59' : (fromPlayerAttack ? '#7bed9f' : '#ff6b81');
-  spawnFloatingText(defender.x, defender.y - defender.r - 8, dmgLabel, dmgColor, isCrit);
+  const dmgLabel = isCrit
+    ? `💥 -${finalDmg.toFixed(1)}!`
+    : (defender === player ? `🤕 -${finalDmg.toFixed(1)}` : `-${finalDmg.toFixed(1)}`);
+  const dmgColor = isCrit ? '#ffdd59' : (fromPlayerAttack ? '#ff6b81' : '#7bed9f');
+  spawnFloatingText(defender.x, defender.y - defender.r - 12, dmgLabel, dmgColor, isCrit);
 
   updateBattleHUD();
+
+  if (gameMode === 'mp' && conn && conn.open) {
+    const w = arenaCanvas.width || 1;
+    const h = arenaCanvas.height || 1;
+    conn.send({
+      type: 'state',
+      nx: player.x / w,
+      ny: player.y / h,
+      nvx: player.vx / w,
+      nvy: player.vy / h,
+      stickAngle: player.stickAngle,
+      dashBoostTimer: player.dashBoostTimer,
+      hp: player.hp
+    });
+    if (defender === rival && defender.hp <= 0) {
+      conn.send({ type: 'ko_sync' });
+    }
+  }
 
   if (defender.hp <= 0) {
     endBattle(defender === rival);
@@ -1566,7 +1749,7 @@ function endBattle(playerWon, customText = null) {
 
   txt.textContent = customText || (playerWon ? `🏆 ¡GANÓ ${winnerName}!` : `💀 GANÓ ${winnerName}`);
   txt.style.color = playerWon ? '#2ed573' : '#ff4757';
-  sub.textContent = `${winnerName} venció a ${loserName}`;
+  sub.textContent = customText ? `${playerNickname} se lleva la victoria` : `${winnerName} venció a ${loserName}`;
   updateRematchUI();
   overlay.style.display = 'flex';
 }
@@ -1639,6 +1822,20 @@ function drawArenaUI() {
   actx.stroke();
   actx.restore();
 
+  if (pcControlsEnabled && hasMouseAim) {
+    actx.save();
+    actx.strokeStyle = player.dashCooldown <= 0 ? 'rgba(112, 161, 255, 0.55)' : 'rgba(255, 255, 255, 0.2)';
+    actx.lineWidth = 2;
+    actx.beginPath();
+    actx.arc(mouseAimPos.x, mouseAimPos.y, 12, 0, Math.PI * 2);
+    actx.moveTo(mouseAimPos.x - 18, mouseAimPos.y);
+    actx.lineTo(mouseAimPos.x + 18, mouseAimPos.y);
+    actx.moveTo(mouseAimPos.x, mouseAimPos.y - 18);
+    actx.lineTo(mouseAimPos.x, mouseAimPos.y + 18);
+    actx.stroke();
+    actx.restore();
+  }
+
   if (swipeTouchId !== null) {
     actx.save();
     actx.strokeStyle = player.dashCooldown <= 0 ? '#70a1ff' : 'rgba(255,255,255,0.25)';
@@ -1655,25 +1852,27 @@ function drawArenaUI() {
     actx.restore();
   }
 
-  const jBaseX = joyActive ? joyCenter.x : w - 75;
-  const jBaseY = joyActive ? joyCenter.y : h - 75;
-  const jKnobX = joyActive ? joyPos.x : jBaseX + Math.cos(player.stickAngle) * 20;
-  const jKnobY = joyActive ? joyPos.y : jBaseY + Math.sin(player.stickAngle) * 20;
+  if (!pcControlsEnabled) {
+    const jBaseX = joyActive ? joyCenter.x : w - 75;
+    const jBaseY = joyActive ? joyCenter.y : h - 75;
+    const jKnobX = joyActive ? joyPos.x : jBaseX + Math.cos(player.stickAngle) * 20;
+    const jKnobY = joyActive ? joyPos.y : jBaseY + Math.sin(player.stickAngle) * 20;
 
-  actx.save();
-  actx.beginPath();
-  actx.arc(jBaseX, jBaseY, JOY_MAX_RADIUS, 0, Math.PI * 2);
-  actx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  actx.fill();
-  actx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-  actx.lineWidth = 2;
-  actx.stroke();
+    actx.save();
+    actx.beginPath();
+    actx.arc(jBaseX, jBaseY, JOY_MAX_RADIUS, 0, Math.PI * 2);
+    actx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    actx.fill();
+    actx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    actx.lineWidth = 2;
+    actx.stroke();
 
-  actx.beginPath();
-  actx.arc(jKnobX, jKnobY, 20, 0, Math.PI * 2);
-  actx.fillStyle = joyActive ? 'rgba(46, 213, 115, 0.8)' : 'rgba(255, 255, 255, 0.35)';
-  actx.fill();
-  actx.restore();
+    actx.beginPath();
+    actx.arc(jKnobX, jKnobY, 20, 0, Math.PI * 2);
+    actx.fillStyle = joyActive ? 'rgba(46, 213, 115, 0.8)' : 'rgba(255, 255, 255, 0.35)';
+    actx.fill();
+    actx.restore();
+  }
 }
 
 function battleLoop(now) {
@@ -1684,9 +1883,13 @@ function battleLoop(now) {
   if (weaponClashCooldown > 0) weaponClashCooldown = Math.max(0, weaponClashCooldown - dt);
   if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
 
+  if (pcControlsEnabled && hasMouseAim) {
+    aimPlayerTowardsMouse();
+  }
+
   const dashInd = document.getElementById('dash-indicator');
   if (player.dashCooldown <= 0) {
-    dashInd.textContent = '⚡ DASH LISTO (Desliza Izq.)';
+    dashInd.textContent = pcControlsEnabled ? '⚡ DASH LISTO (ESPACIO)' : '⚡ DASH LISTO (Desliza Izq.)';
     dashInd.style.color = '#70a1ff';
   } else {
     dashInd.textContent = `⏳ Dash en ${player.dashCooldown.toFixed(1)}s`;
@@ -1702,7 +1905,7 @@ function battleLoop(now) {
     updateRemoteRivalSmooth(dt);
 
     netSyncTimer += dt;
-    if (netSyncTimer >= 0.045 && conn && conn.open && !rivalLeftMatch) {
+    if (netSyncTimer >= 0.03 && conn && conn.open && !rivalLeftMatch) {
       netSyncTimer = 0;
       const w = arenaCanvas.width || 1;
       const h = arenaCanvas.height || 1;
@@ -1713,7 +1916,8 @@ function battleLoop(now) {
         nvx: player.vx / w,
         nvy: player.vy / h,
         stickAngle: player.stickAngle,
-        dashBoostTimer: player.dashBoostTimer
+        dashBoostTimer: player.dashBoostTimer,
+        hp: player.hp
       });
     }
   }
@@ -1814,7 +2018,7 @@ document.getElementById('rematch-btn').onclick = () => {
 function returnToMainMenuFromBattle() {
   battleRunning = false;
   if (animFrameId) cancelAnimationFrame(animFrameId);
-  openModeMenu();
+  openModeMenu(true);
 }
 
 document.getElementById('exit-battle-btn').onclick = returnToMainMenuFromBattle;

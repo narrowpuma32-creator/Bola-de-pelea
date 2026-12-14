@@ -115,7 +115,7 @@ html, body {
 
 .mode-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 490px;
   max-height: 96dvh;
   overflow-y: auto;
   background: #171724;
@@ -124,7 +124,7 @@ html, body {
   padding: 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
 }
 
@@ -146,21 +146,38 @@ html, body {
   line-height: 1.1;
 }
 
+.menu-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .menu-player-tag {
-  align-self: center;
   background: #101018;
   border: 1px solid #2e2e46;
   color: #7bed9f;
   font-size: 12px;
   font-weight: 800;
-  padding: 5px 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.autosave-status {
+  background: #101815;
+  border: 1px solid #264838;
+  color: #a3f7c2;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 12px;
   border-radius: 999px;
 }
 
 .mode-btn-ai {
   flex-direction: row;
-  min-height: 54px;
-  padding: 13px 16px;
+  min-height: 52px;
+  padding: 12px 16px;
   font-size: 16px;
   font-weight: 900;
   background: linear-gradient(135deg, #2ed573, #20bf6b);
@@ -173,8 +190,8 @@ html, body {
 .mode-btn-mp {
   flex-direction: row;
   justify-content: space-between;
-  min-height: 54px;
-  padding: 13px 18px;
+  min-height: 52px;
+  padding: 12px 18px;
   font-size: 16px;
   font-weight: 900;
   background: linear-gradient(135deg, #1e90ff, #3742fa);
@@ -186,7 +203,7 @@ html, body {
 
 .mode-btn-custom {
   flex-direction: row;
-  min-height: 52px;
+  min-height: 50px;
   padding: 12px 16px;
   font-size: 15px;
   font-weight: 900;
@@ -195,6 +212,44 @@ html, body {
   border: none;
   border-radius: 15px;
   box-shadow: 0 6px 18px rgba(255, 165, 2, 0.25);
+}
+
+.menu-extra-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mode-btn-account {
+  flex-direction: row;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  background: #23263a;
+  border: 1.5px solid #454b70;
+  color: #f1f2f6;
+  border-radius: 14px;
+}
+
+.mode-btn-pc {
+  flex-direction: row;
+  gap: 5px;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  background: #222834;
+  border: 1.5px solid #3f4a5e;
+  color: #ced6e0;
+  border-radius: 14px;
+}
+
+.mode-btn-pc.pc-active {
+  background: linear-gradient(135deg, #70a1ff, #1e90ff);
+  border-color: #ffffff;
+  color: #0b101b;
+  box-shadow: 0 0 14px rgba(112, 161, 255, 0.45);
 }
 
 .mp-box {
@@ -627,7 +682,7 @@ input[type="range"]::-webkit-slider-thumb {
 .hp-box {
   flex: 1;
   max-width: 240px;
-  background: rgba(18, 18, 28, 0.8);
+  background: rgba(18, 18, 28, 0.82);
   padding: 6px 9px;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -653,7 +708,7 @@ input[type="range"]::-webkit-slider-thumb {
 .hp-bar-fill {
   height: 100%;
   width: 100%;
-  transition: width 0.1s linear;
+  transition: width 0.08s linear;
 }
 
 #player-hp-fill {
