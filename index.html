@@ -84,24 +84,27 @@
   <!-- MENÚ PRINCIPAL -->
   <div id="mode-menu-modal">
     <div class="mode-card">
-      <div class="mode-title">MENÚ PRINCIPAL</div>
+      <div class="mode-title">🎮 MENÚ PRINCIPAL</div>
+      <div class="mode-subtitle">Elige cómo quieres jugar o personalizar tu bola</div>
+
       <button id="customize-ball-btn" class="mode-btn-custom">🎨 PERSONALIZAR TU BOLA</button>
       <button id="play-ai-btn" class="mode-btn-ai">🤖 PELEAR CONTRA LA IA</button>
+      <button id="toggle-mp-btn" class="mode-btn-mp">🌐 MULTIJUGADOR</button>
 
-      <div class="mp-box">
-        <div class="mode-btn-mp" style="pointer-events:none;">🌐 MULTIJUGADOR</div>
+      <div id="mp-panel" class="mp-box" style="display:none;">
+        <div class="mp-panel-title">Opciones Multijugador</div>
         <div class="mp-actions">
           <button id="create-room-btn" class="mp-btn-create">➕ CREAR SALA</button>
           <button id="search-match-btn" class="mp-btn-match">🔎 BUSCAR PARTIDA</button>
         </div>
         <div class="mp-row">
           <input id="room-code-input" class="mp-input" type="text" maxlength="10" placeholder="CÓDIGO DE SALA">
-          <button id="join-code-btn" style="flex-direction:row; padding:8px 12px; font-size:12px;">Unirse a una sala</button>
+          <button id="join-code-btn" class="mp-btn-join">Unirse a una sala</button>
         </div>
-        <div id="mp-status" class="mp-status">Elige crear sala, unirse o buscar partida</div>
+        <div id="mp-status" class="mp-status">Elige crear sala, buscar partida o unirte con código</div>
       </div>
 
-      <button id="close-menu-btn" style="flex-direction:row; padding:9px; font-size:12px; background:#2b2b3d;">✖️ Cerrar Menú</button>
+      <button id="close-menu-btn" class="close-menu-btn">✖️ Volver al Editor</button>
     </div>
   </div>
 
@@ -128,9 +131,10 @@
     <div id="gameover-overlay">
       <div id="gameover-text">¡VICTORIA!</div>
       <div id="gameover-subtext"></div>
+      <div id="rematch-status-text"></div>
       <div class="gameover-btns">
         <button id="rematch-btn" style="background:#2ed573; color:#111; border:none;">🔄 Revancha</button>
-        <button id="menu-btn" style="background:#ff4757; color:#fff; border:none;">🎨 Menú Principal</button>
+        <button id="menu-btn" style="background:#ff4757; color:#fff; border:none;">🎮 Menú Principal</button>
       </div>
     </div>
   </div>
