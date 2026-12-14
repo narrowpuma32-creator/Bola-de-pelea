@@ -49,7 +49,6 @@ const authStepLogin = document.getElementById('auth-step-login');
 const authStepNick = document.getElementById('auth-step-nick');
 const authMsg = document.getElementById('auth-msg');
 const accountNameDisplay = document.getElementById('account-name-display');
-const menuAccountName = document.getElementById('menu-account-name');
 
 const NUM_SLOTS = 4;
 let savedBalls = [null, null, null, null];
@@ -64,7 +63,6 @@ function getStorageKeyForUser(user = currentUser, guest = isGuestSession) {
 
 function updateAccountBadge() {
   accountNameDisplay.textContent = playerNickname;
-  if (menuAccountName) menuAccountName.textContent = playerNickname;
   document.getElementById('player-label').textContent = playerNickname;
 }
 
@@ -147,7 +145,6 @@ async function loadCloudProfile(uid) {
         renderSlotsUI();
         loadSlot(currentSlot, false);
         authModal.style.display = 'none';
-        openModeMenu();
         return;
       }
     }
@@ -248,7 +245,6 @@ document.getElementById('guest-play-btn').onclick = () => {
   initSlotsForCurrentContext();
   loadSlot(0, false);
   authModal.style.display = 'none';
-  openModeMenu();
 };
 
 document.getElementById('account-pill').onclick = () => {
@@ -327,7 +323,6 @@ document.getElementById('save-nickname-btn').onclick = async () => {
     hasPermanentNick = true;
     updateAccountBadge();
     authModal.style.display = 'none';
-    openModeMenu();
   } catch (err) {
     if (err.message === 'NAME_TAKEN') {
       authMsg.textContent = `El nombre "${chosenName}" ya está ocupado por otro jugador.`;
@@ -585,7 +580,6 @@ function renderSlotsUI() {
   row.innerHTML = '';
   for (let i = 0; i < NUM_SLOTS; i++) {
     const btn = document.createElement('button');
-    btn.type = 'button';
     btn.className = 'slot-btn' + (i === currentSlot ? ' selected-slot' : '');
     if (savedBalls[i]) {
       const img = document.createElement('img');
@@ -606,11 +600,9 @@ loadSlot(0, false);
 updateAccountBadge();
 
 /* =========================================================
-   2. MENÚ PRINCIPAL, DESPLIEGUE MULTIJUGADOR Y P2P
+   2. MENÚ PRINCIPAL, COLA EN FIRESTORE Y P2P FLUIDO
    ========================================================= */
 const modeMenuModal = document.getElementById('mode-menu-modal');
-const mpPanel = document.getElementById('mp-panel');
-const toggleMpBtn = document.getElementById('toggle-mp-btn');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
 
@@ -623,20 +615,8 @@ let netSyncTimer = 0;
 let matchRetryTimer = null;
 let activeQueueRoomCode = null;
 
-let iWantRematch = false;
-let rivalWantsRematch = false;
-let rivalLeftGameOver = false;
-
 function setMpStatus(msg) {
-  if (mpStatus) mpStatus.textContent = msg;
-}
-
-function setMpPanelOpen(open) {
-  if (!mpPanel) return;
-  mpPanel.classList.toggle('open', Boolean(open));
-  if (toggleMpBtn) {
-    toggleMpBtn.textContent = open ? '🌐 MULTIJUGADOR ▴' : '🌐 MULTIJUGADOR ▾';
-  }
+  mpStatus.textContent = msg;
 }
 
 function clearMatchRetry() {
@@ -654,12 +634,7 @@ async function releaseQueueEntry(codeToRemove = activeQueueRoomCode) {
   } catch (_) {}
 }
 
-function cleanupPeer(notifyRivalLeft = false) {
-  if (notifyRivalLeft && gameMode === 'mp' && conn && conn.open) {
-    try {
-      conn.send({ type: 'rematch_cancel' });
-    } catch (_) {}
-  }
+function cleanupPeer() {
   clearMatchRetry();
   releaseQueueEntry();
   if (conn) {
@@ -675,9 +650,8 @@ function cleanupPeer(notifyRivalLeft = false) {
 
 function openModeMenu() {
   saveCurrentSlot();
-  cleanupPeer(true);
-  setMpPanelOpen(false);
-  setMpStatus('Elige crear sala, buscar partida o unirte con código');
+  cleanupPeer();
+  setMpStatus('Elige crear sala, unirse o buscar partida');
   modeMenuModal.style.display = 'flex';
 }
 
@@ -686,17 +660,12 @@ function closeModeMenu() {
 }
 
 document.getElementById('open-menu-btn').onclick = openModeMenu;
-
-if (toggleMpBtn) {
-  toggleMpBtn.onclick = () => {
-    const isCurrentlyOpen = mpPanel.classList.contains('open');
-    setMpPanelOpen(!isCurrentlyOpen);
-  };
-}
-
 document.getElementById('customize-ball-btn').onclick = () => {
-  cleanupPeer(true);
-  setMpPanelOpen(false);
+  cleanupPeer();
+  closeModeMenu();
+};
+document.getElementById('close-menu-btn').onclick = () => {
+  cleanupPeer();
   closeModeMenu();
 };
 
@@ -717,8 +686,7 @@ function getCompressedSkinDataUrl() {
 }
 
 function hostMultiplayerRoom(customCode, isQuickMatch = false) {
-  cleanupPeer(false);
-  setMpPanelOpen(true);
+  cleanupPeer();
   const code = (customCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '');
   roomCodeInput.value = code;
   isHost = true;
@@ -764,8 +732,7 @@ function hostMultiplayerRoom(customCode, isQuickMatch = false) {
 }
 
 function joinMultiplayerRoom(targetCode, isQuickMatch = false, slotIndex = 0) {
-  cleanupPeer(false);
-  setMpPanelOpen(true);
+  cleanupPeer();
   const code = (targetCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) {
     setMpStatus('Escribe un código de sala para unirte.');
@@ -800,8 +767,7 @@ function joinMultiplayerRoom(targetCode, isQuickMatch = false, slotIndex = 0) {
 }
 
 async function findMatchInQueue() {
-  cleanupPeer(false);
-  setMpPanelOpen(true);
+  cleanupPeer();
   if (firebaseReady && db && currentUser && !isGuestSession) {
     setMpStatus('Buscando rival en la cola...');
     try {
@@ -832,50 +798,6 @@ async function findMatchInQueue() {
   }
 
   joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[0], true, 0);
-}
-
-function updateRematchUI() {
-  const rematchBtn = document.getElementById('rematch-btn');
-  const rematchStatus = document.getElementById('rematch-status-text');
-
-  if (gameMode !== 'mp') {
-    rematchBtn.disabled = false;
-    rematchBtn.textContent = '🔄 Revancha';
-    rematchStatus.textContent = '';
-    return;
-  }
-
-  if (rivalLeftGameOver) {
-    rematchBtn.disabled = true;
-    rematchBtn.textContent = '❌ Sin revancha';
-    rematchStatus.textContent = `${rivalNickname} se fue al menú principal. Vuelve al menú para buscar otra partida.`;
-    return;
-  }
-
-  if (iWantRematch && rivalWantsRematch) {
-    rematchBtn.disabled = true;
-    rematchBtn.textContent = '🔄 Revancha (2/2)';
-    rematchStatus.textContent = '¡Ambos aceptaron! Iniciando revancha...';
-  } else if (iWantRematch) {
-    rematchBtn.disabled = true;
-    rematchBtn.textContent = '⏳ Revancha (1/2)';
-    rematchStatus.textContent = `Esperando que ${rivalNickname} toque Revancha...`;
-  } else if (rivalWantsRematch) {
-    rematchBtn.disabled = false;
-    rematchBtn.textContent = '🔄 Revancha (1/2)';
-    rematchStatus.textContent = `${rivalNickname} quiere revancha. ¡Toca Revancha para aceptar!`;
-  } else {
-    rematchBtn.disabled = false;
-    rematchBtn.textContent = '🔄 Revancha (0/2)';
-    rematchStatus.textContent = 'Ambos jugadores deben tocar Revancha para volver a pelear.';
-  }
-}
-
-function handleRivalExitInGameOver() {
-  if (battleRunning || gameMode !== 'mp') return;
-  rivalLeftGameOver = true;
-  rivalWantsRematch = false;
-  updateRematchUI();
 }
 
 function setupConnectionListeners() {
@@ -925,19 +847,9 @@ function setupConnectionListeners() {
     } else if (data.type === 'hit_you') {
       if (!player || player.invuln > 0 || !battleRunning) return;
       applyDamageToBall(player, data.dmg, data.isCrit, data.hitXRatio * arenaCanvas.width, data.hitYRatio * arenaCanvas.height, data.knockAngle, true);
-    } else if (data.type === 'rematch_request') {
-      if (!battleRunning && !rivalLeftGameOver) {
-        rivalWantsRematch = true;
-        if (iWantRematch && rivalWantsRematch) {
-          updateRematchUI();
-          startBattle('mp');
-        } else {
-          updateRematchUI();
-        }
-      }
-    } else if (data.type === 'rematch_cancel') {
+    } else if (data.type === 'rematch') {
       if (!battleRunning) {
-        handleRivalExitInGameOver();
+        startBattle('mp');
       }
     }
   });
@@ -945,9 +857,6 @@ function setupConnectionListeners() {
   conn.on('close', () => {
     if (battleRunning && gameMode === 'mp') {
       endBattle(true, `🏆 ¡${playerNickname} GANÓ (RIVAL DESCONECTADO)!`);
-      handleRivalExitInGameOver();
-    } else if (!battleRunning && gameMode === 'mp') {
-      handleRivalExitInGameOver();
     }
   });
 }
@@ -965,8 +874,7 @@ document.getElementById('search-match-btn').onclick = () => {
 };
 
 document.getElementById('play-ai-btn').onclick = () => {
-  cleanupPeer(false);
-  setMpPanelOpen(false);
+  cleanupPeer();
   closeModeMenu();
   startBattle('ai');
 };
@@ -1026,10 +934,6 @@ function createAiSkin() {
 
 function startBattle(mode = gameMode) {
   gameMode = mode;
-  iWantRematch = false;
-  rivalWantsRematch = false;
-  rivalLeftGameOver = false;
-
   saveCurrentSlot();
   playerImg.src = drawCanvas.toDataURL();
   document.getElementById('player-label').textContent = playerNickname;
@@ -1045,7 +949,6 @@ function startBattle(mode = gameMode) {
   editorScreen.style.display = 'none';
   battleScreen.style.display = 'block';
   document.getElementById('gameover-overlay').style.display = 'none';
-  updateRematchUI();
 
   arenaCanvas.width = battleScreen.clientWidth || window.innerWidth;
   arenaCanvas.height = battleScreen.clientHeight || window.innerHeight;
@@ -1553,10 +1456,6 @@ function updateBattleHUD() {
 
 function endBattle(playerWon, customText = null) {
   battleRunning = false;
-  iWantRematch = false;
-  rivalWantsRematch = false;
-  rivalLeftGameOver = false;
-
   const overlay = document.getElementById('gameover-overlay');
   const txt = document.getElementById('gameover-text');
   const sub = document.getElementById('gameover-subtext');
@@ -1566,7 +1465,6 @@ function endBattle(playerWon, customText = null) {
   txt.textContent = customText || (playerWon ? `🏆 ¡GANÓ ${winnerName}!` : `💀 GANÓ ${winnerName}`);
   txt.style.color = playerWon ? '#2ed573' : '#ff4757';
   sub.textContent = `${winnerName} venció a ${loserName}`;
-  updateRematchUI();
   overlay.style.display = 'flex';
 }
 
@@ -1792,32 +1690,29 @@ function battleLoop(now) {
 }
 
 document.getElementById('rematch-btn').onclick = () => {
-  if (gameMode === 'mp') {
-    if (rivalLeftGameOver) return;
-    iWantRematch = true;
-    if (conn && conn.open) {
-      conn.send({ type: 'rematch_request' });
-    }
-    updateRematchUI();
-    if (iWantRematch && rivalWantsRematch) {
-      startBattle('mp');
-    }
-    return;
+  if (gameMode === 'mp' && conn && conn.open) {
+    conn.send({ type: 'rematch' });
   }
-  startBattle('ai');
+  startBattle(gameMode);
 };
 
-function returnToMainMenuFromBattle() {
+function returnToEditor() {
   battleRunning = false;
   if (animFrameId) cancelAnimationFrame(animFrameId);
-  cleanupPeer(true);
+  cleanupPeer();
+  battleScreen.style.display = 'none';
+  editorScreen.style.display = 'flex';
+}
+
+document.getElementById('exit-battle-btn').onclick = returnToEditor;
+document.getElementById('menu-btn').onclick = () => {
+  battleRunning = false;
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  cleanupPeer();
   battleScreen.style.display = 'none';
   editorScreen.style.display = 'flex';
   openModeMenu();
-}
-
-document.getElementById('exit-battle-btn').onclick = returnToMainMenuFromBattle;
-document.getElementById('menu-btn').onclick = returnToMainMenuFromBattle;
+};
 
 window.addEventListener('resize', () => {
   if (battleRunning) {

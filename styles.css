@@ -31,7 +31,7 @@ html, body {
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 390px;
   background: #171722;
   border: 2px solid #35354b;
   border-radius: 18px;
@@ -99,228 +99,7 @@ html, body {
 }
 
 /* =========================================================
-   BOTONES BASE
-   ========================================================= */
-button {
-  background: #262636;
-  color: #f1f2f6;
-  border: 1px solid #3c3c52;
-  padding: 7px 4px;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 11px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  transition: transform 0.08s, background 0.15s;
-}
-
-button:active {
-  transform: scale(0.95);
-}
-
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
-}
-
-button.active-tool {
-  background: #ff4757;
-  border-color: #ff6b81;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(255, 71, 87, 0.45);
-}
-
-/* =========================================================
-   MENÚ PRINCIPAL GRANDE Y PROTAGÓNICO
-   ========================================================= */
-#mode-menu-modal {
-  display: flex;
-  position: fixed;
-  inset: 0;
-  background: radial-gradient(circle at center, #1b1b2b 0%, #09090e 100%);
-  z-index: 40;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  overflow-y: auto;
-}
-
-.mode-card {
-  width: 100%;
-  max-width: 470px;
-  max-height: 94dvh;
-  overflow-y: auto;
-  background: #171722;
-  border: 2.5px solid #444462;
-  border-radius: 24px;
-  padding: 24px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
-}
-
-.menu-game-badge {
-  font-size: 13px;
-  font-weight: 900;
-  color: #ff4757;
-  text-align: center;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.mode-title {
-  font-size: 26px;
-  font-weight: 900;
-  text-align: center;
-  color: #ffffff;
-  letter-spacing: 0.6px;
-}
-
-.menu-player-tag {
-  align-self: center;
-  background: #101018;
-  border: 1px solid #2f2f46;
-  border-radius: 999px;
-  padding: 5px 14px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #7bed9f;
-}
-
-.mode-btn-ai {
-  flex-direction: row;
-  padding: 17px 16px;
-  font-size: 16px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #2ed573, #20bf6b);
-  color: #0e1410;
-  border: none;
-  border-radius: 15px;
-  gap: 10px;
-  box-shadow: 0 6px 18px rgba(46, 213, 115, 0.28);
-}
-
-.mode-btn-mp {
-  flex-direction: row;
-  padding: 17px 16px;
-  font-size: 16px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #1e90ff, #3742fa);
-  color: #ffffff;
-  border: none;
-  border-radius: 15px;
-  gap: 10px;
-  box-shadow: 0 6px 18px rgba(30, 144, 255, 0.32);
-}
-
-.mode-btn-custom {
-  flex-direction: row;
-  padding: 16px;
-  font-size: 15px;
-  font-weight: 900;
-  background: linear-gradient(135deg, #ffa502, #ff7f50);
-  color: #111118;
-  border: none;
-  border-radius: 15px;
-  gap: 10px;
-  box-shadow: 0 6px 18px rgba(255, 165, 2, 0.25);
-}
-
-.mp-box {
-  display: none;
-  background: #101018;
-  border: 1.5px solid #34496e;
-  border-radius: 16px;
-  padding: 14px;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.mp-box.open {
-  display: flex;
-}
-
-.mp-panel-title {
-  font-size: 12px;
-  font-weight: 900;
-  color: #70a1ff;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  text-align: center;
-}
-
-.mp-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.mp-btn-create {
-  flex-direction: row;
-  padding: 13px 10px;
-  font-size: 13px;
-  font-weight: 800;
-  background: #22334d;
-  border-color: #4678ad;
-  border-radius: 12px;
-}
-
-.mp-btn-match {
-  flex-direction: row;
-  padding: 13px 10px;
-  font-size: 13px;
-  font-weight: 800;
-  background: #1f4037;
-  border-color: #2ed573;
-  color: #eafff2;
-  border-radius: 12px;
-}
-
-.mp-row {
-  display: flex;
-  gap: 8px;
-}
-
-.mp-input {
-  flex: 1;
-  min-width: 0;
-  background: #1c1c29;
-  border: 1px solid #3c3c54;
-  border-radius: 10px;
-  color: #fff;
-  padding: 11px 12px;
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  outline: none;
-}
-
-.mp-btn-join {
-  flex-direction: row;
-  padding: 11px 16px;
-  font-size: 13px;
-  font-weight: 800;
-  background: #2f3542;
-  border-radius: 10px;
-}
-
-.mp-status {
-  font-size: 12px;
-  color: #dfe4ea;
-  text-align: center;
-  min-height: 18px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-/* =========================================================
-   PANTALLA 1: EDITOR DE PELOTA
+   PANTALLA 1: EDITOR CENTRADO Y DESLIZABLE
    ========================================================= */
 #editor-screen {
   display: flex;
@@ -445,6 +224,34 @@ button.active-tool {
   grid-template-columns: repeat(5, 1fr);
   gap: 5px;
   flex-shrink: 0;
+}
+
+button {
+  background: #262636;
+  color: #f1f2f6;
+  border: 1px solid #3c3c52;
+  padding: 7px 4px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform 0.08s, background 0.15s;
+}
+
+button:active {
+  transform: scale(0.94);
+}
+
+button.active-tool {
+  background: #ff4757;
+  border-color: #ff6b81;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(255, 71, 87, 0.45);
 }
 
 .tool-icon {
@@ -579,6 +386,128 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 4px 14px rgba(255, 71, 87, 0.5);
 }
 
+/* =========================================================
+   MENÚ PRINCIPAL Y MULTIJUGADOR
+   ========================================================= */
+#mode-menu-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 8, 14, 0.9);
+  z-index: 40;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.mode-card {
+  width: 100%;
+  max-width: 380px;
+  background: #171722;
+  border: 2px solid #35354b;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.mode-title {
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+  color: #ffffff;
+}
+
+.mode-btn-custom {
+  flex-direction: row;
+  padding: 11px;
+  font-size: 13px;
+  background: linear-gradient(135deg, #ffa502, #ff7f50);
+  color: #111118;
+  border: none;
+  border-radius: 12px;
+}
+
+.mode-btn-ai {
+  flex-direction: row;
+  padding: 11px;
+  font-size: 13px;
+  background: linear-gradient(135deg, #2ed573, #20bf6b);
+  color: #0e1410;
+  border: none;
+  border-radius: 12px;
+}
+
+.mode-btn-mp {
+  flex-direction: row;
+  padding: 11px;
+  font-size: 13px;
+  background: linear-gradient(135deg, #1e90ff, #3742fa);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+}
+
+.mp-box {
+  background: #101018;
+  border: 1px solid #28283a;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mp-btn-create {
+  flex-direction: row;
+  padding: 9px 8px;
+  font-size: 12px;
+  background: #22334d;
+  border-color: #3b6998;
+}
+
+.mp-btn-match {
+  flex-direction: row;
+  padding: 9px 8px;
+  font-size: 12px;
+  background: #1f4037;
+  border-color: #2ed573;
+  color: #eafff2;
+}
+
+.mp-row {
+  display: flex;
+  gap: 8px;
+}
+
+.mp-input {
+  flex: 1;
+  background: #1c1c29;
+  border: 1px solid #3c3c54;
+  border-radius: 9px;
+  color: #fff;
+  padding: 8px 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.mp-status {
+  font-size: 12px;
+  color: #ced6e0;
+  text-align: center;
+  min-height: 16px;
+  font-weight: 700;
+}
+
 @media (orientation: portrait) {
   #editor-screen {
     flex-direction: column;
@@ -701,13 +630,13 @@ input[type="range"]::-webkit-slider-thumb {
   display: none;
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.84);
+  background: rgba(0, 0, 0, 0.82);
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   z-index: 20;
-  padding: 18px;
+  padding: 16px;
 }
 
 #gameover-text {
@@ -724,16 +653,6 @@ input[type="range"]::-webkit-slider-thumb {
   text-align: center;
 }
 
-#rematch-status-text {
-  font-size: 13px;
-  font-weight: 800;
-  color: #70a1ff;
-  text-align: center;
-  min-height: 18px;
-  max-width: 380px;
-  line-height: 1.35;
-}
-
 .gameover-btns {
   display: flex;
   gap: 12px;
@@ -745,7 +664,6 @@ input[type="range"]::-webkit-slider-thumb {
 .gameover-btns button {
   flex-direction: row;
   font-size: 14px;
-  font-weight: 800;
   padding: 11px 20px;
   border-radius: 12px;
 }
