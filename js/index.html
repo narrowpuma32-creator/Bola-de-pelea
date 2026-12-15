@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Peleas de Bolas Combate 💀</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- MODAL DE CUENTA GOOGLE Y NOMBRE PERMANENTE -->
+  <div id="auth-modal">
+    <div class="auth-card">
+      <div class="auth-title">PELEAS DE BOLAS COMBATE 💀</div>
+      <div id="auth-step-login">
+        <div class="auth-sub" style="margin-bottom:12px;">Inicia sesión con tu cuenta de Google para entrar y guardar tu nombre único permanente y tus dibujos en la nube.</div>
+        <button id="google-signin-btn" class="google-btn" style="width:100%;">🔵 Iniciar sesión con Google</button>
+        <button id="guest-play-btn" class="guest-btn" style="width:100%; margin-top:8px;">Jugar sin cuenta (solo local)</button>
+      </div>
+
+      <div id="auth-step-nick" style="display:none; flex-direction:column; gap:10px;">
+        <div class="auth-sub">Elige tu nombre <b>PERMANENTE</b> (3 a 20 caracteres, cualquier símbolo o repetición permitida; no puede repetirse un nombre igual, casi igual o con el mismo patrón):</div>
+        <input id="nickname-input" class="nick-input" type="text" maxlength="20" placeholder="Ej: PUMA_78*">
+        <button id="save-nickname-btn" class="mode-btn-ai" style="width:100%;">🔒 Guardar Nombre Permanente</button>
+      </div>
+
+      <div id="auth-msg" class="auth-msg"></div>
+    </div>
+  </div>
+
+  <!-- MENÚ PRINCIPAL GRANDE -->
+  <div id="mode-menu-modal">
+    <div class="mode-card">
+      <div class="mode-hero-badge">PELEAS DE BOLAS COMBATE 💀</div>
+      <div class="mode-title">MENÚ PRINCIPAL</div>
+
+      <div class="menu-top-row">
+        <div id="menu-player-tag" class="menu-player-tag">👤 INVITADO</div>
+        <div id="autosave-status" class="autosave-status">💾 Autoguardado activo</div>
+      </div>
+
+      <button id="play-ai-btn" class="mode-btn-ai">🤖 PELEAR CONTRA LA IA</button>
+
+      <button id="toggle-mp-btn" class="mode-btn-mp">🌐 MULTIJUGADOR <span id="mp-arrow">▼</span></button>
+
+      <div id="mp-panel" class="mp-box" style="display:none;">
+        <div class="mp-actions">
+          <button id="create-room-btn" class="mp-btn-create">➕ CREAR SALA</button>
+          <button id="search-match-btn" class="mp-btn-match">🔎 BUSCAR PARTIDA</button>
+        </div>
+        <div class="mp-row">
+          <input id="room-code-input" class="mp-input" type="text" maxlength="10" placeholder="CÓDIGO DE SALA">
+          <button id="join-code-btn" class="mp-btn-join">Unirse</button>
+        </div>
+        <div id="mp-status" class="mp-status">Elige crear sala, unirse o buscar partida</div>
+      </div>
+
+      <button id="customize-ball-btn" class="mode-btn-custom">🎨 PERSONALIZAR TU BOLA</button>
+
+      <div class="menu-extra-grid">
+        <button id="switch-account-btn" class="mode-btn-account">🔄 CAMBIAR CUENTA</button>
+        <button id="pc-mode-btn" class="mode-btn-pc">💻 PC: <b id="pc-mode-label">OFF</b></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 1: EDITOR DE PELOTA -->
+  <div id="editor-screen">
+    <div class="canvas-section">
+      <div class="game-header">EDITOR DE BOLA 🎨</div>
+      <div id="account-pill" class="account-pill" title="Nombre de jugador">
+        <span>👤 <b id="account-name-display">INVITADO</b></span>
+      </div>
+      <div id="canvas-wrapper">
+        <canvas id="draw-canvas" width="240" height="240"></canvas>
+      </div>
+      <div class="quick-colors" id="quick-colors"></div>
+    </div>
+
+    <div class="controls-section">
+      <div class="tools-grid">
+        <button id="tool-brush" class="active-tool"><span class="tool-icon">🖌️</span>Pincel</button>
+        <button id="tool-eraser"><span class="tool-icon">🧽</span>Borrar</button>
+        <button id="tool-fill"><span class="tool-icon">🪣</span>Fondo</button>
+        <button id="tool-clear"><span class="tool-icon">🗑️</span>Limpiar</button>
+        <button id="tool-import"><span class="tool-icon">🖼️</span>Foto</button>
+        <input type="file" id="img-input" accept="image/*" style="display:none;">
+      </div>
+
+      <div class="hsv-box">
+        <div class="hsv-top">
+          <div id="color-preview"></div>
+          <div class="brush-control">
+            <span>Grosor: <b id="size-val">9</b></span>
+            <input type="range" id="brush-size" min="2" max="32" value="9">
+          </div>
+        </div>
+        <div class="hsv-row">
+          <span>H</span>
+          <input type="range" id="hue-slider" min="0" max="360" value="0">
+        </div>
+        <div class="hsv-row">
+          <span>S</span>
+          <input type="range" id="sat-slider" min="0" max="100" value="100">
+        </div>
+        <div class="hsv-row">
+          <span>V</span>
+          <input type="range" id="val-slider" min="0" max="100" value="100">
+        </div>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="slots-row" id="slots-row"></div>
+        <button id="open-menu-btn">🏠 MENÚ PRINCIPAL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 2: ARENA DE BATALLA -->
+  <div id="battle-screen">
+    <canvas id="arena-canvas"></canvas>
+
+    <div id="battle-hud">
+      <div class="hp-box">
+        <div class="hp-name"><span id="player-label">TÚ</span><span id="player-hp-num">100.0</span></div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="player-hp-fill"></div></div>
+        <div id="dash-indicator">⚡ DASH LISTO (Desliza Izq.)</div>
+      </div>
+
+      <button id="exit-battle-btn">⬅️ Menú</button>
+
+      <div class="hp-box">
+        <div class="hp-name"><span id="rival-label">IA RIVAL</span><span id="rival-hp-num">100.0</span></div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="rival-hp-fill"></div></div>
+        <div style="margin-top:3px; font-size:10px; color:#ff6b81; text-align:right; font-weight:800;">PALO + CRÍTICOS</div>
+      </div>
+    </div>
+
+    <div id="gameover-overlay">
+      <div id="gameover-text">¡VICTORIA!</div>
+      <div id="gameover-subtext"></div>
+      <div id="rematch-status-text" class="rematch-status"></div>
+      <div class="gameover-btns">
+        <button id="rematch-btn" class="rematch-btn">🔄 Revancha</button>
+        <button id="menu-btn" class="menu-return-btn">🏠 Menú Principal</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
