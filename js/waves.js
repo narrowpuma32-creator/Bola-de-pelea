@@ -19,6 +19,7 @@ const waveMenuBtn = document.getElementById('wave-menu-btn');
 
 const p1Img = new Image();
 const p2Img = new Image();
+let remoteSkinLoaded = false;
 
 let waveRunning = false;
 let animId = null;
@@ -365,7 +366,7 @@ function applyRemoteWaveSnapshot(data) {
     const targetY = data.p2.ny * h;
     p2.tx = targetX;
     p2.ty = targetY;
-    if (!p2.x) { p2.x = targetX; p2.y = targetY; }
+    if (typeof p2.x !== 'number') { p2.x = targetX; p2.y = targetY; }
     p2.vx = (data.p2.nvx || 0) * w;
     p2.vy = (data.p2.nvy || 0) * h;
     p2.stickAngle = data.p2.stickAngle;
@@ -438,7 +439,15 @@ export function startWaveMode(coop = false) {
   p1Img.src = drawCanvas.toDataURL();
   if (!coop) {
     p2Img.src = createAllySkin();
+    remoteSkinLoaded = true;
     mpState.rivalNickname = 'ALIADO';
+  } else if (!remoteSkinLoaded) {
+    const domRival = document.getElementById('rival-skin-img');
+    if (domRival && domRival.src) {
+      p2Img.src = domRival.src;
+    } else {
+      p2Img.src = createAllySkin();
+    }
   }
 
   document.getElementById('mode-menu-modal').style.display = 'none';
@@ -561,14 +570,15 @@ function spawnOrb(x, y, angle, speed, color, dmg, r = 7) {
 
 function resolveBallToBallCollision(a, b, isAllies = false) {
   if (!a || !b || a.hp <= 0 || b.hp <= 0) return;
+  if (isAllies) return; // En cooperativo no empujamos a los aliados para evitar que se queden pegados
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
-  const minDist = a.r + b.r + (isAllies ? 14 : 4);
+  const minDist = a.r + b.r + 4;
   if (dist > 0 && dist < minDist) {
     const nx = dx / dist;
     const ny = dy / dist;
-    const overlap = (minDist - dist) * (isAllies ? 0.85 : 0.6);
+    const overlap = (minDist - dist) * 0.6;
     a.x -= nx * overlap;
     a.y -= ny * overlap;
     b.x += nx * overlap;
@@ -578,18 +588,11 @@ function resolveBallToBallCollision(a, b, isAllies = false) {
     const rvy = b.vy - a.vy;
     const velAlongNormal = rvx * nx + rvy * ny;
     if (velAlongNormal < 0) {
-      const impulse = -velAlongNormal * (isAllies ? 0.95 : 0.75);
+      const impulse = -velAlongNormal * 0.75;
       a.vx -= nx * impulse;
       a.vy -= ny * impulse;
       b.vx += nx * impulse;
       b.vy += ny * impulse;
-    }
-    if (isAllies) {
-      const sepSpd = Math.max(a.baseSpeed || 140, 140) * 0.65;
-      a.vx = -nx * sepSpd;
-      a.vy = -ny * sepSpd;
-      b.vx = nx * sepSpd;
-      b.vy = ny * sepSpd;
     }
   }
 }
@@ -1240,7 +1243,7 @@ function waveLoop(now) {
 
     if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
       waveSyncTimer += dt;
-      if (waveSyncTimer >= 0.06) {
+      if (waveSyncTimer >= 0.05) {
         waveSyncTimer = 0;
         mpState.conn.send(serializeWaveSnapshot());
       }
@@ -1250,8 +1253,8 @@ function waveLoop(now) {
 
     if (p2.hp > 0) {
       if (typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-        p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 16));
-        p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 16));
+        p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 18));
+        p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 18));
       } else {
         p2.x += (p2.vx || 0) * dt;
         p2.y += (p2.vy || 0) * dt;
@@ -1262,8 +1265,8 @@ function waveLoop(now) {
       const en = enemies[i];
       en.animPhase = (en.animPhase || 0) + dt * 5;
       if (typeof en.tx === 'number' && typeof en.ty === 'number') {
-        en.x = lerpVal(en.x, en.tx, Math.min(1, dt * 14));
-        en.y = lerpVal(en.y, en.ty, Math.min(1, dt * 14));
+        en.x = lerpVal(en.x, en.tx, Math.min(1, dt * 16));
+        en.y = lerpVal(en.y, en.ty, Math.min(1, dt * 16));
       } else {
         en.x += (en.vx || 0) * dt;
         en.y += (en.vy || 0) * dt;
@@ -1281,7 +1284,7 @@ function waveLoop(now) {
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
 
     waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.06 && mpState.conn && mpState.conn.open) {
+    if (waveSyncTimer >= 0.05 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
@@ -1377,6 +1380,15 @@ export function initWaves() {
   registerWaveHooks({
     startWaveMode,
     isWaveRunning: () => waveRunning,
+    onRemoteSkinReceived: (skinDataUrl) => {
+      if (!skinDataUrl) return;
+      p2Img.onload = () => {
+        remoteSkinLoaded = true;
+        if (p2) p2.img = p2Img;
+        updateWaveHUD();
+      };
+      p2Img.src = skinDataUrl;
+    },
     onRemoteWaveSync: (data) => {
       if (waveRunning) applyRemoteWaveSnapshot(data);
     },
@@ -1387,8 +1399,8 @@ export function initWaves() {
       const targetY = data.ny * h;
       p2.tx = targetX;
       p2.ty = targetY;
-      p2.x = lerpVal(p2.x, targetX, 0.65);
-      p2.y = lerpVal(p2.y, targetY, 0.65);
+      p2.x = lerpVal(p2.x, targetX, 0.7);
+      p2.y = lerpVal(p2.y, targetY, 0.7);
       p2.vx = data.nvx * w;
       p2.vy = data.nvy * h;
       p2.stickAngle = data.stickAngle;

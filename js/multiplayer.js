@@ -50,7 +50,8 @@ let waveCallbacks = {
   onRemoteP1Dash: () => {},
   onRemoteWaveFx: () => {},
   onRemoteWaveRematchVote: () => {},
-  onWaveRivalLeft: () => {}
+  onWaveRivalLeft: () => {},
+  onRemoteSkinReceived: () => {}
 };
 
 export function registerBattleHooks(callbacks) {
@@ -147,10 +148,40 @@ function generateRoomCode(prefix = '') {
 }
 
 function getCompressedSkinDataUrl() {
-  const tmp = document.createElement('canvas');
-  tmp.width = 64; tmp.height = 64;
-  tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 64, 64);
-  return tmp.toDataURL('image/jpeg', 0.55);
+  try {
+    saveCurrentSlot(false);
+    const tmp = document.createElement('canvas');
+    tmp.width = 48;
+    tmp.height = 48;
+    const tctx = tmp.getContext('2d');
+    tctx.fillStyle = '#1e272e';
+    tctx.fillRect(0, 0, 48, 48);
+    if (drawCanvas && drawCanvas.width > 0 && drawCanvas.height > 0) {
+      tctx.drawImage(drawCanvas, 0, 0, 48, 48);
+    }
+    return tmp.toDataURL('image/jpeg', 0.5);
+  } catch (_) {
+    return '';
+  }
+}
+
+function applyReceivedSkin(skinDataUrl, rivalImgEl, p2ImgEl) {
+  if (!skinDataUrl || typeof skinDataUrl !== 'string') return;
+  if (rivalImgEl) {
+    rivalImgEl.onload = () => {
+      if (battleCallbacks.updateRematchUI) battleCallbacks.updateRematchUI();
+    };
+    rivalImgEl.src = skinDataUrl;
+  }
+  if (p2ImgEl) {
+    p2ImgEl.onload = () => {
+      if (waveCallbacks.onRemoteSkinReceived) waveCallbacks.onRemoteSkinReceived(skinDataUrl);
+    };
+    p2ImgEl.src = skinDataUrl;
+  }
+  if (waveCallbacks.onRemoteSkinReceived) {
+    waveCallbacks.onRemoteSkinReceived(skinDataUrl);
+  }
 }
 
 function handlePeerDisconnect() {
@@ -173,11 +204,27 @@ function handlePeerDisconnect() {
 function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
   const mySkin = getCompressedSkinDataUrl();
 
+  const sendHello = () => {
+    if (!mpState.conn || !mpState.conn.open) return;
+    const resolvedMode = mpState.roomMode || intendedMode || 'mp';
+    const currentSkin = getCompressedSkinDataUrl() || mySkin;
+    try {
+      mpState.conn.send({
+        type: 'hello',
+        skin: currentSkin,
+        nickname: sessionState.playerNickname,
+        mode: resolvedMode
+      });
+    } catch (_) {}
+  };
+
   mpState.conn.on('open', () => {
     clearMatchRetry();
     releaseQueueEntry();
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
-    mpState.conn.send({ type: 'hello', skin: mySkin, nickname: sessionState.playerNickname, mode: resolvedMode });
+    sendHello();
+    setTimeout(sendHello, 400);
+    setTimeout(sendHello, 1100);
     modeMenuModal.style.display = 'none';
     if (resolvedMode === 'wave_coop') {
       waveCallbacks.startWaveMode(true);
@@ -190,8 +237,7 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
     if (!data || !data.type) return;
     if (data.type === 'hello') {
       if (data.skin) {
-        rivalImgEl.src = data.skin;
-        if (p2ImgEl) p2ImgEl.src = data.skin;
+        applyReceivedSkin(data.skin, rivalImgEl, p2ImgEl);
       }
       if (data.nickname) {
         mpState.rivalNickname = data.nickname;
@@ -203,12 +249,7 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
         mpState.roomMode = data.mode;
       }
       if (mpState.isHost) {
-        mpState.conn.send({
-          type: 'hello',
-          skin: mySkin,
-          nickname: sessionState.playerNickname,
-          mode: mpState.roomMode || intendedMode || 'mp'
-        });
+        sendHello();
       }
     } else if (data.type === 'state') {
       battleCallbacks.onRemoteState(data);
