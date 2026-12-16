@@ -2,6 +2,7 @@ import { flushCloudSaveNow, initAuthListeners, registerSessionHooks } from './fi
 import { getSavedBalls, initEditor, initSlotsForCurrentContext, saveCurrentSlot, setSavedBalls } from './editor.js';
 import { initMultiplayerUI, openModeMenu } from './multiplayer.js';
 import { initBattle, rivalImg } from './battle.js';
+import { initWaves } from './waves.js';
 
 registerSessionHooks({
   getSavedBalls,
@@ -15,6 +16,7 @@ registerSessionHooks({
 });
 
 initEditor();
-initMultiplayerUI(rivalImg);
+initMultiplayerUI(rivalImg, null);
 initBattle();
+initWaves();
 initAuthListeners();

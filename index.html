@@ -41,19 +41,30 @@
       </div>
 
       <button id="play-ai-btn" class="mode-btn-ai">🤖 PELEAR CONTRA LA IA</button>
+      <button id="play-wave-solo-btn" class="mode-btn-wave-solo">🌊 OLEADAS SOLITARIO (30)</button>
 
       <button id="toggle-mp-btn" class="mode-btn-mp">🌐 MULTIJUGADOR <span id="mp-arrow">▼</span></button>
 
       <div id="mp-panel" class="mp-box" style="display:none;">
-        <div class="mp-actions">
+        <div class="mp-actions-3">
           <button id="create-room-btn" class="mp-btn-create">➕ CREAR SALA</button>
           <button id="search-match-btn" class="mp-btn-match">🔎 BUSCAR PARTIDA</button>
+          <button id="search-wave-btn" class="mp-btn-wave">🌊 MODO OLEADA</button>
         </div>
+
+        <div id="create-mode-picker" class="create-mode-picker" style="display:none;">
+          <div class="create-mode-label">¿De qué modo querés crear la sala?</div>
+          <div class="create-mode-btns">
+            <button id="create-normal-room-btn" class="mp-btn-create">⚔️ SALA NORMAL</button>
+            <button id="create-wave-room-btn" class="mp-btn-wave">🌊 SALA OLEADA</button>
+          </div>
+        </div>
+
         <div class="mp-row">
           <input id="room-code-input" class="mp-input" type="text" maxlength="10" placeholder="CÓDIGO DE SALA">
           <button id="join-code-btn" class="mp-btn-join">Unirse</button>
         </div>
-        <div id="mp-status" class="mp-status">Elige crear sala, unirse o buscar partida</div>
+        <div id="mp-status" class="mp-status">Elige crear sala, buscar partida o modo oleada</div>
       </div>
 
       <button id="customize-ball-btn" class="mode-btn-custom">🎨 PERSONALIZAR TU BOLA</button>
@@ -117,7 +128,7 @@
     </div>
   </div>
 
-  <!-- PANTALLA 2: ARENA DE BATALLA -->
+  <!-- PANTALLA 2: ARENA DE BATALLA 1V1 -->
   <div id="battle-screen">
     <canvas id="arena-canvas"></canvas>
 
@@ -144,6 +155,43 @@
       <div class="gameover-btns">
         <button id="rematch-btn" class="rematch-btn">🔄 Revancha</button>
         <button id="menu-btn" class="menu-return-btn">🏠 Menú Principal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA 3: ARENA DE OLEADAS (SOLO Y COOPERATIVO) -->
+  <div id="wave-screen">
+    <canvas id="wave-canvas"></canvas>
+
+    <div id="wave-hud">
+      <div class="hp-box">
+        <div class="hp-name"><span id="wave-p1-label">TÚ</span><span id="wave-p1-hp">120.0</span></div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="wave-p1-fill"></div></div>
+        <div id="wave-dash-indicator">⚡ DASH LISTO</div>
+      </div>
+
+      <div class="wave-center-hud">
+        <div id="wave-counter-badge" class="wave-badge">🌊 OLEADA 1 / 30</div>
+        <div id="wave-enemies-badge" class="wave-subbadge">Enemigos: 0</div>
+        <button id="exit-wave-btn" class="wave-exit-btn">⬅️ Menú</button>
+      </div>
+
+      <div id="wave-p2-box" class="hp-box" style="display:none;">
+        <div class="hp-name"><span id="wave-p2-label">ALIADO</span><span id="wave-p2-hp">120.0</span></div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="wave-p2-fill"></div></div>
+        <div style="margin-top:3px; font-size:10px; color:#7bed9f; text-align:right; font-weight:800;">COOP ACTIVO</div>
+      </div>
+    </div>
+
+    <div id="wave-banner" class="wave-banner" style="display:none;"></div>
+
+    <div id="wave-gameover-overlay" class="gameover-overlay-shared">
+      <div id="wave-end-title">¡OLEADAS COMPLETADAS!</div>
+      <div id="wave-end-sub"></div>
+      <div id="wave-rematch-status" class="rematch-status"></div>
+      <div class="gameover-btns">
+        <button id="wave-restart-btn" class="rematch-btn">🔄 Reintentar</button>
+        <button id="wave-menu-btn" class="menu-return-btn">🏠 Menú Principal</button>
       </div>
     </div>
   </div>

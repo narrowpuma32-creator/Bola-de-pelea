@@ -3,16 +3,18 @@ import { sessionState, switchGoogleAccount, updateAccountBadge } from './firebas
 import { drawCanvas, saveCurrentSlot } from './editor.js';
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
+const PUBLIC_WAVE_SLOTS = ['WAV1', 'WAV2', 'WAV3', 'WAV4'];
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpPanel = document.getElementById('mp-panel');
 const mpArrow = document.getElementById('mp-arrow');
 const mpStatus = document.getElementById('mp-status');
 const roomCodeInput = document.getElementById('room-code-input');
+const createModePicker = document.getElementById('create-mode-picker');
 const pcModeBtn = document.getElementById('pc-mode-btn');
 const pcModeLabel = document.getElementById('pc-mode-label');
 
 export const mpState = {
-  gameMode: 'ai',
+  gameMode: 'ai', // 'ai' | 'mp' | 'wave_solo' | 'wave_coop'
   pcControlsEnabled: localStorage.getItem('peleas_bolas_pc_mode') === '1',
   peer: null,
   conn: null,
@@ -26,6 +28,8 @@ export const mpState = {
 let matchRetryTimer = null;
 let activeQueueRoomCode = null;
 let mpPanelOpen = false;
+let createPickerOpen = false;
+
 let battleCallbacks = {
   startBattle: () => {},
   isBattleRunning: () => false,
@@ -38,8 +42,21 @@ let battleCallbacks = {
   updateRematchUI: () => {}
 };
 
+let waveCallbacks = {
+  startWaveMode: () => {},
+  isWaveRunning: () => false,
+  onRemoteWaveSync: () => {},
+  onRemoteP2Input: () => {},
+  onRemoteP1Dash: () => {},
+  onWaveRivalLeft: () => {}
+};
+
 export function registerBattleHooks(callbacks) {
   battleCallbacks = { ...battleCallbacks, ...callbacks };
+}
+
+export function registerWaveHooks(callbacks) {
+  waveCallbacks = { ...waveCallbacks, ...callbacks };
 }
 
 export function setMpStatus(msg) {
@@ -50,6 +67,10 @@ export function setMpPanelVisible(open) {
   mpPanelOpen = open;
   mpPanel.style.display = open ? 'flex' : 'none';
   mpArrow.textContent = open ? '▲' : '▼';
+  if (!open) {
+    createPickerOpen = false;
+    createModePicker.style.display = 'none';
+  }
 }
 
 export function updatePcModeUI() {
@@ -72,7 +93,7 @@ async function releaseQueueEntry(codeToRemove = activeQueueRoomCode) {
 }
 
 export function notifyRivalLeavingMatch() {
-  if (mpState.gameMode === 'mp' && mpState.conn && mpState.conn.open) {
+  if ((mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') && mpState.conn && mpState.conn.open) {
     try { mpState.conn.send({ type: 'rival_left' }); } catch (_) {}
   }
 }
@@ -100,9 +121,10 @@ export function openModeMenu(shouldSave = true) {
   updateAccountBadge();
   updatePcModeUI();
   setMpPanelVisible(false);
-  setMpStatus('Elige crear sala, unirse o buscar partida');
+  setMpStatus('Elige crear sala, buscar partida o modo oleada');
   document.getElementById('editor-screen').style.display = 'none';
   document.getElementById('battle-screen').style.display = 'none';
+  document.getElementById('wave-screen').style.display = 'none';
   modeMenuModal.style.display = 'flex';
 }
 
@@ -110,20 +132,20 @@ export function openBallEditor() {
   cleanupPeer(true);
   modeMenuModal.style.display = 'none';
   document.getElementById('battle-screen').style.display = 'none';
+  document.getElementById('wave-screen').style.display = 'none';
   document.getElementById('editor-screen').style.display = 'flex';
 }
 
-function generateRoomCode() {
+function generateRoomCode(prefix = '') {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  let code = prefix;
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
   return code;
 }
 
 function getCompressedSkinDataUrl() {
   const tmp = document.createElement('canvas');
-  tmp.width = 80;
-  tmp.height = 80;
+  tmp.width = 80; tmp.height = 80;
   tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 80, 80);
   return tmp.toDataURL('image/jpeg', 0.65);
 }
@@ -131,6 +153,12 @@ function getCompressedSkinDataUrl() {
 function awardAutoDisconnectWin() {
   if (mpState.rivalLeftMatch) return;
   mpState.rivalLeftMatch = true;
+
+  if (mpState.gameMode === 'wave_coop') {
+    waveCallbacks.onWaveRivalLeft();
+    return;
+  }
+
   battleCallbacks.onRivalLeft();
   if (battleCallbacks.isBattleRunning()) {
     battleCallbacks.endBattle(true, `🏆 ¡VICTORIA AUTOMÁTICA! ${mpState.rivalNickname} se desconectó`);
@@ -139,27 +167,45 @@ function awardAutoDisconnectWin() {
   }
 }
 
-function setupConnectionListeners(rivalImgEl) {
+function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
   const mySkin = getCompressedSkinDataUrl();
 
   mpState.conn.on('open', () => {
     clearMatchRetry();
     releaseQueueEntry();
-    mpState.conn.send({ type: 'hello', skin: mySkin, nickname: sessionState.playerNickname });
+    const resolvedMode = mpState.roomMode || intendedMode || 'mp';
+    mpState.conn.send({ type: 'hello', skin: mySkin, nickname: sessionState.playerNickname, mode: resolvedMode });
     modeMenuModal.style.display = 'none';
-    battleCallbacks.startBattle('mp');
+    if (resolvedMode === 'wave_coop') {
+      waveCallbacks.startWaveMode(true);
+    } else {
+      battleCallbacks.startBattle('mp');
+    }
   });
 
   mpState.conn.on('data', (data) => {
     if (!data || !data.type) return;
     if (data.type === 'hello') {
-      if (data.skin) rivalImgEl.src = data.skin;
+      if (data.skin) {
+        rivalImgEl.src = data.skin;
+        if (p2ImgEl) p2ImgEl.src = data.skin;
+      }
       if (data.nickname) {
         mpState.rivalNickname = data.nickname;
         document.getElementById('rival-label').textContent = mpState.rivalNickname;
+        const wP2 = document.getElementById('wave-p2-label');
+        if (wP2) wP2.textContent = mpState.rivalNickname;
+      }
+      if (data.mode && !mpState.isHost) {
+        mpState.roomMode = data.mode;
       }
       if (mpState.isHost) {
-        mpState.conn.send({ type: 'hello', skin: mySkin, nickname: sessionState.playerNickname });
+        mpState.conn.send({
+          type: 'hello',
+          skin: mySkin,
+          nickname: sessionState.playerNickname,
+          mode: mpState.roomMode || intendedMode || 'mp'
+        });
       }
     } else if (data.type === 'state') {
       battleCallbacks.onRemoteState(data);
@@ -176,25 +222,33 @@ function setupConnectionListeners(rivalImgEl) {
       } else {
         battleCallbacks.updateRematchUI();
       }
+    } else if (data.type === 'wave_sync') {
+      waveCallbacks.onRemoteWaveSync(data);
+    } else if (data.type === 'wave_p2_input') {
+      waveCallbacks.onRemoteP2Input(data);
+    } else if (data.type === 'wave_p1_dash') {
+      waveCallbacks.onRemoteP1Dash(data);
     } else if (data.type === 'rival_left') {
       awardAutoDisconnectWin();
     }
   });
 
   mpState.conn.on('close', () => {
-    if (mpState.gameMode === 'mp') awardAutoDisconnectWin();
+    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') awardAutoDisconnectWin();
   });
   mpState.conn.on('error', () => {
-    if (mpState.gameMode === 'mp') awardAutoDisconnectWin();
+    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') awardAutoDisconnectWin();
   });
 }
 
-function hostMultiplayerRoom(customCode, isQuickMatch, rivalImgEl) {
+function hostRoomWithMode(customCode, roomMode, isQuickMatch, rivalImgEl, p2ImgEl) {
   cleanupPeer(false);
   const code = (customCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '');
   roomCodeInput.value = code;
   mpState.isHost = true;
-  setMpStatus(isQuickMatch ? `Esperando rival en cola (${code})...` : `Sala ${code} creada. Esperando rival...`);
+  mpState.roomMode = roomMode;
+  const tag = roomMode === 'wave_coop' ? 'OLEADA' : 'NORMAL';
+  setMpStatus(isQuickMatch ? `Buscando compañero de ${tag} (${code})...` : `Sala ${tag} [${code}] creada. Esperando...`);
 
   mpState.peer = new Peer(`PBC-SALA-${code}`, {
     config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
@@ -206,6 +260,7 @@ function hostMultiplayerRoom(customCode, isQuickMatch, rivalImgEl) {
         activeQueueRoomCode = code;
         await setDoc(doc(sessionState.db, 'match_queue', code), {
           code,
+          mode: roomMode,
           hostUid: sessionState.currentUser.uid,
           hostNick: sessionState.playerNickname,
           status: 'waiting',
@@ -213,36 +268,38 @@ function hostMultiplayerRoom(customCode, isQuickMatch, rivalImgEl) {
         });
       } catch (_) {}
     }
-    setMpStatus(isQuickMatch ? `Buscando rival en la cola (${code})...` : `Sala ${code} lista. Comparte el código.`);
+    setMpStatus(isQuickMatch ? `Esperando rival de ${tag} (${code})...` : `Sala ${tag} lista. Código: ${code}`);
   });
 
   mpState.peer.on('connection', (incomingConn) => {
     clearMatchRetry();
     releaseQueueEntry(code);
     mpState.conn = incomingConn;
-    setupConnectionListeners(rivalImgEl);
-    setMpStatus('¡Rival encontrado! Conectando...');
+    setupConnectionListeners(rivalImgEl, p2ImgEl, roomMode);
+    setMpStatus('¡Jugador conectado! Entrando...');
   });
 
   mpState.peer.on('error', (err) => {
     if (err.type === 'unavailable-id') {
-      if (isQuickMatch) joinMultiplayerRoom(code, true, 0, rivalImgEl);
-      else setMpStatus(`El código ${code} ya está en uso. Prueba otro.`);
+      if (isQuickMatch) joinRoomByCode(code, roomMode, true, 0, rivalImgEl, p2ImgEl);
+      else setMpStatus(`El código ${code} ya está en uso.`);
     } else {
       setMpStatus(`Error de conexión: ${err.type}`);
     }
   });
 }
 
-function joinMultiplayerRoom(targetCode, isQuickMatch, slotIndex, rivalImgEl) {
+function joinRoomByCode(targetCode, fallbackMode, isQuickMatch, slotIndex, rivalImgEl, p2ImgEl) {
   cleanupPeer(false);
   const code = (targetCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) {
-    setMpStatus('Escribe un código de sala para unirte.');
+    setMpStatus('Escribe un código de sala (normal o de oleada).');
     return;
   }
+  const inferredMode = fallbackMode || (code.startsWith('W') ? 'wave_coop' : 'mp');
   mpState.isHost = false;
-  setMpStatus(isQuickMatch ? `Buscando partida en ${code}...` : `Uniéndose a ${code}...`);
+  mpState.roomMode = inferredMode;
+  setMpStatus(isQuickMatch ? `Buscando sala ${code}...` : `Uniéndose a sala ${code}...`);
 
   mpState.peer = new Peer({
     config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
@@ -250,58 +307,99 @@ function joinMultiplayerRoom(targetCode, isQuickMatch, slotIndex, rivalImgEl) {
 
   mpState.peer.on('open', () => {
     mpState.conn = mpState.peer.connect(`PBC-SALA-${code}`, { reliable: true });
-    setupConnectionListeners(rivalImgEl);
+    setupConnectionListeners(rivalImgEl, p2ImgEl, inferredMode);
   });
 
   mpState.peer.on('error', (err) => {
     if (isQuickMatch) {
-      const nextIdx = (slotIndex + 1) % PUBLIC_MATCH_SLOTS.length;
-      if (nextIdx === 0) hostMultiplayerRoom(PUBLIC_MATCH_SLOTS[slotIndex], true, rivalImgEl);
-      else matchRetryTimer = setTimeout(() => joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[nextIdx], true, nextIdx, rivalImgEl), 250);
+      const slots = inferredMode === 'wave_coop' ? PUBLIC_WAVE_SLOTS : PUBLIC_MATCH_SLOTS;
+      const nextIdx = (slotIndex + 1) % slots.length;
+      if (nextIdx === 0) hostRoomWithMode(slots[slotIndex], inferredMode, true, rivalImgEl, p2ImgEl);
+      else matchRetryTimer = setTimeout(() => joinRoomByCode(slots[nextIdx], inferredMode, true, nextIdx, rivalImgEl, p2ImgEl), 250);
     } else {
       setMpStatus(err.type === 'peer-unavailable' ? `No existe la sala ${code}.` : `Error de red: ${err.type}`);
     }
   });
 }
 
-async function findMatchInQueue(rivalImgEl) {
+async function searchQuickMatchByMode(desiredMode, rivalImgEl, p2ImgEl) {
   cleanupPeer(false);
+  const label = desiredMode === 'wave_coop' ? 'modo oleada' : 'partida rápida';
   if (sessionState.firebaseReady && sessionState.db && sessionState.currentUser && !sessionState.isGuestSession) {
-    setMpStatus('Buscando rival en la cola...');
+    setMpStatus(`Buscando jugador en ${label}...`);
     try {
-      const q = query(collection(sessionState.db, 'match_queue'), where('status', '==', 'waiting'), limit(10));
+      const q = query(collection(sessionState.db, 'match_queue'), where('status', '==', 'waiting'), limit(16));
       const snap = await getDocs(q);
       const now = Date.now();
       const candidate = snap.docs
         .map(d => d.data())
-        .find(item => item && item.code && item.hostUid !== sessionState.currentUser.uid && (now - (item.createdAt || 0) < 120000));
+        .find(item => item && item.code && item.hostUid !== sessionState.currentUser.uid && (now - (item.createdAt || 0) < 120000) && (item.mode || 'mp') === desiredMode);
 
       if (candidate) {
         try { await deleteDoc(doc(sessionState.db, 'match_queue', candidate.code)); } catch (_) {}
         roomCodeInput.value = candidate.code;
-        joinMultiplayerRoom(candidate.code, false, 0, rivalImgEl);
+        mpState.roomMode = desiredMode;
+        joinRoomByCode(candidate.code, desiredMode, false, 0, rivalImgEl, p2ImgEl);
         return;
       }
-      hostMultiplayerRoom(generateRoomCode(), true, rivalImgEl);
+      const newCode = generateRoomCode(desiredMode === 'wave_coop' ? 'W' : 'N');
+      hostRoomWithMode(newCode, desiredMode, true, rivalImgEl, p2ImgEl);
       return;
     } catch (_) {}
   }
-  joinMultiplayerRoom(PUBLIC_MATCH_SLOTS[0], true, 0, rivalImgEl);
+
+  const slots = desiredMode === 'wave_coop' ? PUBLIC_WAVE_SLOTS : PUBLIC_MATCH_SLOTS;
+  joinRoomByCode(slots[0], desiredMode, true, 0, rivalImgEl, p2ImgEl);
 }
 
-export function initMultiplayerUI(rivalImgEl) {
+export function initMultiplayerUI(rivalImgEl, p2ImgEl) {
   updatePcModeUI();
   document.getElementById('toggle-mp-btn').onclick = () => setMpPanelVisible(!mpPanelOpen);
   document.getElementById('open-menu-btn').onclick = () => openModeMenu(true);
   document.getElementById('customize-ball-btn').onclick = openBallEditor;
   document.getElementById('switch-account-btn').onclick = switchGoogleAccount;
+
   pcModeBtn.onclick = () => {
     mpState.pcControlsEnabled = !mpState.pcControlsEnabled;
     updatePcModeUI();
   };
-  document.getElementById('create-room-btn').onclick = () => hostMultiplayerRoom(generateRoomCode(), false, rivalImgEl);
-  document.getElementById('join-code-btn').onclick = () => joinMultiplayerRoom(roomCodeInput.value.trim(), false, 0, rivalImgEl);
-  document.getElementById('search-match-btn').onclick = () => findMatchInQueue(rivalImgEl);
+
+  document.getElementById('play-wave-solo-btn').onclick = () => {
+    cleanupPeer(false);
+    modeMenuModal.style.display = 'none';
+    waveCallbacks.startWaveMode(false);
+  };
+
+  document.getElementById('create-room-btn').onclick = () => {
+    createPickerOpen = !createPickerOpen;
+    createModePicker.style.display = createPickerOpen ? 'flex' : 'none';
+    if (createPickerOpen) setMpStatus('Elige si querés crear sala NORMAL o de OLEADA');
+  };
+
+  document.getElementById('create-normal-room-btn').onclick = () => {
+    createPickerOpen = false;
+    createModePicker.style.display = 'none';
+    hostRoomWithMode(generateRoomCode('N'), 'mp', false, rivalImgEl, p2ImgEl);
+  };
+
+  document.getElementById('create-wave-room-btn').onclick = () => {
+    createPickerOpen = false;
+    createModePicker.style.display = 'none';
+    hostRoomWithMode(generateRoomCode('W'), 'wave_coop', false, rivalImgEl, p2ImgEl);
+  };
+
+  document.getElementById('join-code-btn').onclick = () => {
+    joinRoomByCode(roomCodeInput.value.trim(), null, false, 0, rivalImgEl, p2ImgEl);
+  };
+
+  document.getElementById('search-match-btn').onclick = () => {
+    searchQuickMatchByMode('mp', rivalImgEl, p2ImgEl);
+  };
+
+  document.getElementById('search-wave-btn').onclick = () => {
+    searchQuickMatchByMode('wave_coop', rivalImgEl, p2ImgEl);
+  };
+
   document.getElementById('play-ai-btn').onclick = () => {
     cleanupPeer(false);
     modeMenuModal.style.display = 'none';
