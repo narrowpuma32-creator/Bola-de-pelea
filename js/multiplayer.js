@@ -4,6 +4,15 @@ import { drawCanvas, saveCurrentSlot } from './editor.js';
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 const PUBLIC_WAVE_SLOTS = ['WAV1', 'WAV2', 'WAV3', 'WAV4'];
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' }
+  ]
+};
+
 const modeMenuModal = document.getElementById('mode-menu-modal');
 const mpPanel = document.getElementById('mp-panel');
 const mpArrow = document.getElementById('mp-arrow');
@@ -299,9 +308,7 @@ function hostRoomWithMode(customCode, roomMode, isQuickMatch, rivalImgEl, p2ImgE
   const tag = roomMode === 'wave_coop' ? 'OLEADA' : 'NORMAL';
   setMpStatus(isQuickMatch ? `Buscando compañero de ${tag} (${code})...` : `Sala ${tag} [${code}] creada. Esperando...`);
 
-  mpState.peer = new Peer(`PBC-SALA-${code}`, {
-    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
-  });
+  mpState.peer = new Peer(`PBC-SALA-${code}`, { config: ICE_CONFIG });
 
   mpState.peer.on('open', async () => {
     if (isQuickMatch && sessionState.firebaseReady && sessionState.db && sessionState.currentUser && !sessionState.isGuestSession) {
@@ -350,9 +357,7 @@ function joinRoomByCode(targetCode, fallbackMode, isQuickMatch, slotIndex, rival
   mpState.roomMode = inferredMode;
   setMpStatus(isQuickMatch ? `Buscando sala ${code}...` : `Uniéndose a sala ${code}...`);
 
-  mpState.peer = new Peer({
-    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] }
-  });
+  mpState.peer = new Peer({ config: ICE_CONFIG });
 
   mpState.peer.on('open', () => {
     mpState.conn = mpState.peer.connect(`PBC-SALA-${code}`, { reliable: true });
