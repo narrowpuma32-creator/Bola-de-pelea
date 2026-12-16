@@ -48,6 +48,7 @@ let waveCallbacks = {
   onRemoteWaveSync: () => {},
   onRemoteP2Input: () => {},
   onRemoteP1Dash: () => {},
+  onRemoteWaveFx: () => {},
   onRemoteWaveRematchVote: () => {},
   onWaveRivalLeft: () => {}
 };
@@ -230,6 +231,8 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
       waveCallbacks.onRemoteP2Input(data);
     } else if (data.type === 'wave_p1_dash') {
       waveCallbacks.onRemoteP1Dash(data);
+    } else if (data.type === 'wave_fx') {
+      waveCallbacks.onRemoteWaveFx(data);
     } else if (data.type === 'wave_rematch_vote') {
       mpState.rivalRematchVoted = true;
       waveCallbacks.onRemoteWaveRematchVote();
