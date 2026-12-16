@@ -48,6 +48,7 @@ let waveCallbacks = {
   onRemoteWaveSync: () => {},
   onRemoteP2Input: () => {},
   onRemoteP1Dash: () => {},
+  onRemoteWaveRematchVote: () => {},
   onWaveRivalLeft: () => {}
 };
 
@@ -146,9 +147,9 @@ function generateRoomCode(prefix = '') {
 
 function getCompressedSkinDataUrl() {
   const tmp = document.createElement('canvas');
-  tmp.width = 72; tmp.height = 72;
-  tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 72, 72);
-  return tmp.toDataURL('image/jpeg', 0.58);
+  tmp.width = 64; tmp.height = 64;
+  tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 64, 64);
+  return tmp.toDataURL('image/jpeg', 0.55);
 }
 
 function handlePeerDisconnect() {
@@ -229,6 +230,9 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
       waveCallbacks.onRemoteP2Input(data);
     } else if (data.type === 'wave_p1_dash') {
       waveCallbacks.onRemoteP1Dash(data);
+    } else if (data.type === 'wave_rematch_vote') {
+      mpState.rivalRematchVoted = true;
+      waveCallbacks.onRemoteWaveRematchVote();
     } else if (data.type === 'rival_left') {
       handlePeerDisconnect();
     }

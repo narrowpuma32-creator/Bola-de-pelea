@@ -3,11 +3,19 @@ import { drawCanvas, saveCurrentSlot } from './editor.js';
 import { mpState, openModeMenu, registerWaveHooks } from './multiplayer.js';
 import { TOTAL_WAVES, buildWavePlan } from './waves-data.js';
 
+const MAX_ACTIVE_HEAL_ORBS = 3;
+const MAX_TOTAL_HEALS_PER_WAVE = 5;
+
 const waveScreen = document.getElementById('wave-screen');
 const waveCanvas = document.getElementById('wave-canvas');
-const wctx = waveCanvas.getContext('2d');
+const wctx = waveCanvas.getContext('2d', { alpha: false });
 const waveBanner = document.getElementById('wave-banner');
 const waveEndOverlay = document.getElementById('wave-gameover-overlay');
+const waveEndTitle = document.getElementById('wave-end-title');
+const waveEndSub = document.getElementById('wave-end-sub');
+const waveRematchStatus = document.getElementById('wave-rematch-status');
+const waveRestartBtn = document.getElementById('wave-restart-btn');
+const waveMenuBtn = document.getElementById('wave-menu-btn');
 
 const p1Img = new Image();
 const p2Img = new Image();
@@ -22,7 +30,8 @@ let spawnTimer = 0;
 let projectiles = [];
 let traps = [];
 let healOrbs = [];
-let healSpawnTimer = 8.5;
+let waveHealsSpawned = 0;
+let healSpawnTimer = 6.5;
 let particles = [];
 let floatingTexts = [];
 let bannerTimer = 0;
@@ -45,6 +54,10 @@ let joyPos = { x: 0, y: 0 };
 let joyActive = false;
 const JOY_MAX_RADIUS = 55;
 
+function lerpVal(a, b, t) {
+  return a + (b - a) * t;
+}
+
 function showWaveBanner(text, duration = 1.6) {
   waveBanner.textContent = text;
   waveBanner.style.display = 'block';
@@ -53,29 +66,29 @@ function showWaveBanner(text, duration = 1.6) {
 
 function createAllySkin() {
   const off = document.createElement('canvas');
-  off.width = 240; off.height = 240;
+  off.width = 160; off.height = 160;
   const octx = off.getContext('2d');
-  octx.fillStyle = '#1e90ff'; octx.fillRect(0, 0, 240, 240);
+  octx.fillStyle = '#1e90ff'; octx.fillRect(0, 0, 160, 160);
   octx.fillStyle = '#ffffff';
-  octx.beginPath(); octx.arc(85, 102, 18, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(155, 102, 18, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(56, 68, 12, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(104, 68, 12, 0, Math.PI * 2); octx.fill();
   octx.fillStyle = '#0c1c36';
-  octx.beginPath(); octx.arc(88, 102, 8, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(152, 102, 8, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(58, 68, 5.5, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(102, 68, 5.5, 0, Math.PI * 2); octx.fill();
   return off.toDataURL();
 }
 
 function updateWaveHUD() {
   document.getElementById('wave-p1-label').textContent = sessionState.playerNickname;
-  document.getElementById('wave-p1-hp').textContent = Math.max(0, p1.hp).toFixed(1);
-  document.getElementById('wave-p1-fill').style.width = `${Math.max(0, (p1.hp / p1.maxHp) * 100)}%`;
+  document.getElementById('wave-p1-hp').textContent = Math.max(0, p1.hp || 0).toFixed(1);
+  document.getElementById('wave-p1-fill').style.width = `${Math.max(0, ((p1.hp || 0) / (p1.maxHp || 135)) * 100)}%`;
 
   const p2Box = document.getElementById('wave-p2-box');
   if (mpState.gameMode === 'wave_coop') {
     p2Box.style.display = 'block';
     document.getElementById('wave-p2-label').textContent = mpState.rivalNickname || 'COMPAÑERO';
-    document.getElementById('wave-p2-hp').textContent = Math.max(0, p2.hp).toFixed(1);
-    document.getElementById('wave-p2-fill').style.width = `${Math.max(0, (p2.hp / p2.maxHp) * 100)}%`;
+    document.getElementById('wave-p2-hp').textContent = Math.max(0, p2.hp || 0).toFixed(1);
+    document.getElementById('wave-p2-fill').style.width = `${Math.max(0, ((p2.hp || 0) / (p2.maxHp || 135)) * 100)}%`;
   } else {
     p2Box.style.display = 'none';
   }
@@ -85,15 +98,32 @@ function updateWaveHUD() {
   document.getElementById('wave-enemies-badge').textContent = `Enemigos: ${totalRemaining}`;
 }
 
+function updateWaveRematchUI() {
+  if (mpState.gameMode !== 'wave_coop') return;
+  if (mpState.rivalLeftMatch) {
+    waveRestartBtn.disabled = true;
+    waveRestartBtn.style.opacity = '0.45';
+    waveRematchStatus.textContent = `⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó — no se puede pedir revancha`;
+    return;
+  }
+
+  const votes = (mpState.myRematchVoted ? 1 : 0) + (mpState.rivalRematchVoted ? 1 : 0);
+  waveRestartBtn.disabled = false;
+  waveRestartBtn.style.opacity = '1';
+  waveRematchStatus.textContent = `Revancha: ${votes}/2`;
+}
+
 function addFloat(x, y, text, color, big = false) {
+  if (floatingTexts.length > 24) floatingTexts.shift();
   floatingTexts.push({ x, y, vy: big ? -72 : -50, text, color, big, life: 0.85, maxLife: 0.85 });
 }
 
-function addSparks(x, y, color, count = 12) {
-  for (let i = 0; i < count; i++) {
+function addSparks(x, y, color, count = 8) {
+  const actual = Math.min(count, Math.max(2, 60 - particles.length));
+  for (let i = 0; i < actual; i++) {
     const a = Math.random() * Math.PI * 2;
-    const s = 80 + Math.random() * 240;
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + Math.random() * 0.2, maxLife: 0.45, color });
+    const s = 80 + Math.random() * 220;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + Math.random() * 0.18, maxLife: 0.43, color });
   }
 }
 
@@ -109,7 +139,7 @@ function triggerPlayerDash(angle) {
   if (p1.dashCooldown > 0 || p1.hp <= 0) return;
   applyDashImpulse(p1, angle, 1.45, 0.35);
   p1.dashCooldown = 2.6;
-  addSparks(p1.x, p1.y, '#70a1ff', 12);
+  addSparks(p1.x, p1.y, '#70a1ff', 8);
   if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
     mpState.conn.send({ type: 'wave_p1_dash', angle });
   }
@@ -151,7 +181,7 @@ function distToSeg(px, py, x1, y1, x2, y2) {
 }
 
 function segmentsIntersect(a, b) {
-  const steps = 8;
+  const steps = 6;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const px = a.x1 + (a.x2 - a.x1) * t;
@@ -235,23 +265,30 @@ function spawnSpiderlingsOnDeath(bossX, bossY) {
   addFloat(bossX, bossY - 18, '🕷️ ¡SALEN ARAÑITAS!', '#ff6b81', true);
 }
 
+function canSpawnHealOrb() {
+  return healOrbs.length < MAX_ACTIVE_HEAL_ORBS && waveHealsSpawned < MAX_TOTAL_HEALS_PER_WAVE;
+}
+
 function spawnHealOrb() {
+  if (!canSpawnHealOrb()) return false;
   const w = waveCanvas.width;
   const h = waveCanvas.height;
   const r = Math.max(15, Math.min(w, h) * 0.036);
   const margin = r + 32;
   const x = margin + Math.random() * Math.max(20, w - margin * 2);
   const y = margin + Math.random() * Math.max(20, h - margin * 2);
-  healOrbs.push({ x, y, r, heal: 15, life: 11, pulse: 0 });
+  healOrbs.push({ x, y, r, heal: 15, life: 13, pulse: 0 });
+  waveHealsSpawned += 1;
+  return true;
 }
 
 function healPlayerUnit(unit, amount) {
-  if (unit.hp <= 0 || unit.hp >= unit.maxHp) return false;
+  if (!unit || unit.hp <= 0 || unit.hp >= unit.maxHp) return false;
   const before = unit.hp;
   unit.hp = Math.min(unit.maxHp, Math.round((unit.hp + amount) * 10) / 10);
   const actual = Math.round((unit.hp - before) * 10) / 10;
   if (actual > 0) {
-    addSparks(unit.x, unit.y, '#ff4757', 14);
+    addSparks(unit.x, unit.y, '#ff4757', 8);
     addFloat(unit.x, unit.y - unit.r - 12, `+${actual.toFixed(0)} ❤️`, '#ff6b81', true);
     updateWaveHUD();
     return true;
@@ -291,31 +328,37 @@ function serializeWaveSnapshot() {
   };
 }
 
-function lerpVal(a, b, t) {
-  return a + (b - a) * t;
-}
-
 function applyRemoteWaveSnapshot(data) {
   const w = waveCanvas.width || 1;
   const h = waveCanvas.height || 1;
   currentWave = data.wave || currentWave;
 
-  // En cliente coop, p1 es la bola local: solo sincronizamos hp si cambia drásticamente, sin pisar su posición
-  if (data.p1 && !mpState.isHost) {
-    if (typeof data.p1.hp === 'number') p1.hp = data.p1.hp;
+  // Cada jugador conserva su propia posición local; sincronizamos su vida (hp) por separado
+  if (data.p1 && !mpState.isHost && typeof data.p1.hp === 'number') {
+    p1.hp = data.p1.hp;
   }
 
-  // Sincronización del compañero con interpolación suave para evitar tirones
   if (data.p2) {
     const targetX = data.p2.nx * w;
     const targetY = data.p2.ny * h;
-    p2.x = p2.x ? lerpVal(p2.x, targetX, 0.55) : targetX;
-    p2.y = p2.y ? lerpVal(p2.y, targetY, 0.55) : targetY;
-    p2.vx = data.p2.nvx * w;
-    p2.vy = data.p2.nvy * h;
-    p2.stickAngle = data.p2.stickAngle;
-    p2.hp = data.p2.hp;
-    p2.dashBoostTimer = data.p2.dashBoostTimer || 0;
+    if (mpState.isHost) {
+      p2.x = p2.x ? lerpVal(p2.x, targetX, 0.55) : targetX;
+      p2.y = p2.y ? lerpVal(p2.y, targetY, 0.55) : targetY;
+      p2.vx = data.p2.nvx * w;
+      p2.vy = data.p2.nvy * h;
+      p2.stickAngle = data.p2.stickAngle;
+      if (typeof data.p2.hp === 'number') p2.hp = data.p2.hp;
+      p2.dashBoostTimer = data.p2.dashBoostTimer || 0;
+    } else {
+      // En el cliente, p2 representa al aliado remoto: interpolamos fluido sin congelarlo
+      p2.x = p2.x ? lerpVal(p2.x, targetX, 0.65) : targetX;
+      p2.y = p2.y ? lerpVal(p2.y, targetY, 0.65) : targetY;
+      p2.vx = data.p2.nvx * w;
+      p2.vy = data.p2.nvy * h;
+      p2.stickAngle = data.p2.stickAngle;
+      if (typeof data.p2.hp === 'number') p2.hp = data.p2.hp;
+      p2.dashBoostTimer = data.p2.dashBoostTimer || 0;
+    }
   }
 
   if (!mpState.isHost) {
@@ -323,6 +366,9 @@ function applyRemoteWaveSnapshot(data) {
     projectiles = (data.projectiles || []).map(pr => ({ ...pr, x: pr.nx * w, y: pr.ny * h, vx: 0, vy: 0, life: 1 }));
     traps = (data.traps || []).map(tr => ({ ...tr, x: tr.nx * w, y: tr.ny * h }));
     healOrbs = (data.healOrbs || []).map(ho => ({ ...ho, x: ho.nx * w, y: ho.ny * h, pulse: 0 }));
+    if (p1.hp <= 0 && p2.hp <= 0 && waveRunning) {
+      finishWaveGame(false, `Ambos cayeron en la oleada ${currentWave}`);
+    }
   }
   updateWaveHUD();
 }
@@ -332,6 +378,8 @@ function loadWave(waveNum) {
   projectiles = [];
   traps = [];
   enemies = [];
+  waveHealsSpawned = 0;
+  healSpawnTimer = 5.5;
   const plan = buildWavePlan(currentWave);
 
   const initialCount = Math.min(2, plan.length);
@@ -374,16 +422,15 @@ export function startWaveMode(coop = false) {
   const ang1 = -0.35;
   const ang2 = Math.PI + 0.35;
 
-  // Separados en lados opuestos para que no inicien pegados
   p1 = {
-    x: w * 0.25, y: h * 0.5, vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
+    x: w * 0.24, y: h * 0.5, vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: 0, prevStickAngle: 0, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p1Img, color: '#2ed573'
   };
 
   p2 = {
-    x: w * 0.75, y: h * 0.5, vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
+    x: w * 0.76, y: h * 0.5, vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p2Img, color: '#1e90ff'
@@ -391,7 +438,8 @@ export function startWaveMode(coop = false) {
 
   if (!hasMouseAim) mouseAimPos = { x: w * 0.5, y: h * 0.5 };
   healOrbs = [];
-  healSpawnTimer = 8.0;
+  waveHealsSpawned = 0;
+  healSpawnTimer = 5.5;
   particles = [];
   floatingTexts = [];
   nextEntityId = 1;
@@ -410,26 +458,34 @@ export function startWaveMode(coop = false) {
 
 function finishWaveGame(victory, reasonText = '') {
   waveRunning = false;
-  document.getElementById('wave-end-title').textContent = victory ? '🏆 ¡30 OLEADAS COMPLETADAS!' : '💀 ¡FIN EN OLEADAS!';
-  document.getElementById('wave-end-title').style.color = victory ? '#2ed573' : '#ff4757';
-  document.getElementById('wave-end-sub').textContent = reasonText || `Llegaste a la oleada ${currentWave} de ${TOTAL_WAVES}`;
-  document.getElementById('wave-rematch-status').textContent = '';
+  waveEndTitle.textContent = victory ? '🏆 ¡30 OLEADAS COMPLETADAS!' : '💀 ¡DERROTA EN OLEADAS!';
+  waveEndTitle.style.color = victory ? '#2ed573' : '#ff4757';
+  waveEndSub.textContent = reasonText || `Derrotado en la oleada ${currentWave} de ${TOTAL_WAVES}`;
+
+  if (mpState.gameMode === 'wave_coop') {
+    updateWaveRematchUI();
+  } else {
+    waveRestartBtn.disabled = false;
+    waveRestartBtn.style.opacity = '1';
+    waveRematchStatus.textContent = '';
+  }
+
   waveEndOverlay.style.display = 'flex';
 }
 
 function damagePlayerUnit(unit, dmg, label = '') {
-  if (unit.hp <= 0 || unit.invuln > 0) return;
+  if (!unit || unit.hp <= 0 || unit.invuln > 0) return;
   unit.hp = Math.max(0, Math.round((unit.hp - dmg) * 10) / 10);
   unit.invuln = 0.45;
-  screenShake = 8;
-  addSparks(unit.x, unit.y, '#ff4757', 12);
+  screenShake = 6;
+  addSparks(unit.x, unit.y, '#ff4757', 8);
   addFloat(unit.x, unit.y - unit.r - 10, `${label}-${dmg.toFixed(1)}`, '#ff6b81', false);
   updateWaveHUD();
 
   if (mpState.gameMode === 'wave_solo') {
     if (unit.hp <= 0) finishWaveGame(false, `Derrotado en la oleada ${currentWave}`);
   } else if (mpState.gameMode === 'wave_coop') {
-    if (p1.hp <= 0 && p2.hp <= 0) {
+    if (p1.hp <= 0 && p2.hp <= 0 && waveRunning) {
       finishWaveGame(false, `Ambos cayeron en la oleada ${currentWave}`);
     }
   }
@@ -439,11 +495,11 @@ function damageEnemyUnit(enemy, dmg, isCrit) {
   if (enemy.invuln > 0) return;
   enemy.hp = Math.round((enemy.hp - dmg) * 10) / 10;
   enemy.invuln = 0.16;
-  addSparks(enemy.x, enemy.y, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 18 : 10);
+  addSparks(enemy.x, enemy.y, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 10 : 6);
   addFloat(enemy.x, enemy.y - enemy.r - 8, isCrit ? `💥 -${dmg.toFixed(1)}` : `-${dmg.toFixed(1)}`, isCrit ? '#ffdd59' : '#7bed9f', isCrit);
 
   if (enemy.hp <= 0) {
-    addSparks(enemy.x, enemy.y, enemy.color, enemy.isBoss ? 34 : 16);
+    addSparks(enemy.x, enemy.y, enemy.color, enemy.isBoss ? 18 : 10);
     if (enemy.id === 'boss_spider' || enemy.id === 'boss_venom_queen') {
       spawnSpiderlingsOnDeath(enemy.x, enemy.y);
     }
@@ -462,16 +518,16 @@ function spawnOrb(x, y, angle, speed, color, dmg, r = 7) {
   });
 }
 
-function resolveBallToBallCollision(a, b) {
+function resolveBallToBallCollision(a, b, isAllies = false) {
   if (!a || !b || a.hp <= 0 || b.hp <= 0) return;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
-  const minDist = a.r + b.r + 4;
+  const minDist = a.r + b.r + (isAllies ? 10 : 4);
   if (dist > 0 && dist < minDist) {
     const nx = dx / dist;
     const ny = dy / dist;
-    const overlap = (minDist - dist) * 0.6;
+    const overlap = (minDist - dist) * (isAllies ? 0.75 : 0.6);
     a.x -= nx * overlap;
     a.y -= ny * overlap;
     b.x += nx * overlap;
@@ -481,11 +537,19 @@ function resolveBallToBallCollision(a, b) {
     const rvy = b.vy - a.vy;
     const velAlongNormal = rvx * nx + rvy * ny;
     if (velAlongNormal < 0) {
-      const impulse = -velAlongNormal * 0.75;
+      const impulse = -velAlongNormal * (isAllies ? 0.9 : 0.75);
       a.vx -= nx * impulse;
       a.vy -= ny * impulse;
       b.vx += nx * impulse;
       b.vy += ny * impulse;
+    }
+    if (isAllies && Math.abs(velAlongNormal) < 25) {
+      const tx = -ny;
+      const ty = nx;
+      a.vx -= tx * (a.baseSpeed || 140) * 0.45;
+      a.vy -= ty * (a.baseSpeed || 140) * 0.45;
+      b.vx += tx * (b.baseSpeed || 140) * 0.45;
+      b.vy += ty * (b.baseSpeed || 140) * 0.45;
     }
   }
 }
@@ -548,7 +612,7 @@ function updateEnemyAIAndAbility(en, dt) {
       en.skillTimer = en.isBoss ? 3.2 : 3.4;
     } else if (en.ability === 'quick_dash' || en.ability === 'viper_dash' || en.ability === 'phase_dash' || en.ability === 'slam_dash' || en.ability === 'bounce_surge') {
       applyDashImpulse(en, aimAngle, 1.38, 0.32);
-      addSparks(en.x, en.y, en.color, 10);
+      addSparks(en.x, en.y, en.color, 8);
       en.skillTimer = 2.6;
     } else if (en.ability === 'spider_trap_swarm') {
       traps.push({ x: nearest.x, y: nearest.y, r: Math.max(22, en.r * 0.75), life: 3.4, dmg: 6.5 });
@@ -615,7 +679,7 @@ function resolveSwordCombat(playerUnit, en) {
     if (clash.hit) {
       en.swordClashCooldown = 0.25;
       en.stickAngle += (en.clumsyDir || 1) * 0.45;
-      addSparks(clash.x, clash.y, '#ffdd59', 10);
+      addSparks(clash.x, clash.y, '#ffdd59', 8);
       addFloat(clash.x, clash.y - 10, '⚔️ CHOQUE', '#ffdd59', false);
     }
   }
@@ -656,7 +720,7 @@ function checkPlayerWeaponDestroysProjectile(attacker, pr) {
   const sword = getSwordSegment(attacker);
   const hit = distToSeg(pr.x, pr.y, sword.x1, sword.y1, sword.x2, sword.y2);
   if (hit.dist <= pr.r + sword.radius + 2) {
-    addSparks(pr.x, pr.y, pr.color || '#ffdd59', 10);
+    addSparks(pr.x, pr.y, pr.color || '#ffdd59', 8);
     addFloat(pr.x, pr.y - 8, '⚔️ BLOQUEADO', '#ffdd59', false);
     return true;
   }
@@ -810,11 +874,6 @@ function drawSwordVisual(ball, isEnemy = false) {
   wctx.translate(ball.x, ball.y);
   wctx.rotate(ball.stickAngle);
 
-  if (!isEnemy && ball.dashBoostTimer > 0) {
-    wctx.shadowColor = '#ffdd59';
-    wctx.shadowBlur = 14;
-  }
-
   wctx.fillStyle = isEnemy ? '#6d4c41' : '#8e5a2b';
   wctx.strokeStyle = isEnemy ? '#261612' : '#3d230d';
   wctx.lineWidth = 2.5;
@@ -890,7 +949,7 @@ function drawBallWithStick(ball, label, isEnemy = false) {
   wctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
   wctx.closePath();
   wctx.clip();
-  if (ball.img) {
+  if (ball.img && ball.img.complete && ball.img.naturalWidth > 0) {
     wctx.drawImage(ball.img, ball.x - ball.r, ball.y - ball.r, ball.r * 2, ball.r * 2);
   } else {
     wctx.fillStyle = ball.color || '#ff4757';
@@ -1050,14 +1109,14 @@ function waveLoop(now) {
 
     healSpawnTimer -= dt;
     if (healSpawnTimer <= 0) {
-      if (healOrbs.length < 2) spawnHealOrb();
-      healSpawnTimer = 11.5;
+      if (canSpawnHealOrb()) spawnHealOrb();
+      healSpawnTimer = 8.5;
     }
 
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
     if (mpState.gameMode === 'wave_coop' && p2.hp > 0) {
-      stepBounceEntity(p2, dt, 0.31);
-      resolveBallToBallCollision(p1, p2);
+      stepBounceEntity(p2, dt, 0.34);
+      resolveBallToBallCollision(p1, p2, true);
     }
 
     for (let i = healOrbs.length - 1; i >= 0; i--) {
@@ -1079,14 +1138,14 @@ function waveLoop(now) {
       stepBounceEntity(en, dt, 0.28);
 
       for (let j = i - 1; j >= 0; j--) {
-        resolveBallToBallCollision(en, enemies[j]);
+        resolveBallToBallCollision(en, enemies[j], false);
       }
       if (p1.hp > 0) {
-        resolveBallToBallCollision(p1, en);
+        resolveBallToBallCollision(p1, en, false);
         resolveSwordCombat(p1, en);
       }
       if (enemies[i] && mpState.gameMode === 'wave_coop' && p2.hp > 0) {
-        resolveBallToBallCollision(p2, enemies[i]);
+        resolveBallToBallCollision(p2, enemies[i], false);
         resolveSwordCombat(p2, enemies[i]);
       }
     }
@@ -1139,16 +1198,20 @@ function waveLoop(now) {
 
     if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
       waveSyncTimer += dt;
-      if (waveSyncTimer >= 0.11) {
+      if (waveSyncTimer >= 0.08) {
         waveSyncTimer = 0;
         mpState.conn.send(serializeWaveSnapshot());
       }
     }
   } else {
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
+    if (p2.hp > 0) {
+      p2.x += (p2.vx || 0) * dt;
+      p2.y += (p2.vy || 0) * dt;
+    }
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
     waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.11 && mpState.conn && mpState.conn.open) {
+    if (waveSyncTimer >= 0.08 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
@@ -1174,12 +1237,13 @@ function waveLoop(now) {
 
   wctx.save();
   if (screenShake > 0) wctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  wctx.clearRect(-20, -20, waveCanvas.width + 40, waveCanvas.height + 40);
+  wctx.fillStyle = '#0e0e16';
+  wctx.fillRect(-20, -20, waveCanvas.width + 40, waveCanvas.height + 40);
 
   wctx.strokeStyle = '#171724';
   wctx.lineWidth = 1;
-  for (let x = 0; x < waveCanvas.width; x += 46) { wctx.beginPath(); wctx.moveTo(x, 0); wctx.lineTo(x, waveCanvas.height); wctx.stroke(); }
-  for (let y = 0; y < waveCanvas.height; y += 46) { wctx.beginPath(); wctx.moveTo(0, y); wctx.lineTo(waveCanvas.width, y); wctx.stroke(); }
+  for (let x = 0; x < waveCanvas.width; x += 52) { wctx.beginPath(); wctx.moveTo(x, 0); wctx.lineTo(x, waveCanvas.height); wctx.stroke(); }
+  for (let y = 0; y < waveCanvas.height; y += 52) { wctx.beginPath(); wctx.moveTo(0, y); wctx.lineTo(waveCanvas.width, y); wctx.stroke(); }
 
   drawWaveControlsUI();
 
@@ -1251,23 +1315,36 @@ export function initWaves() {
       const w = waveCanvas.width || 1; const h = waveCanvas.height || 1;
       const targetX = data.nx * w;
       const targetY = data.ny * h;
-      p2.x = lerpVal(p2.x, targetX, 0.55);
-      p2.y = lerpVal(p2.y, targetY, 0.55);
+      p2.x = lerpVal(p2.x, targetX, 0.65);
+      p2.y = lerpVal(p2.y, targetY, 0.65);
       p2.vx = data.nvx * w;
       p2.vy = data.nvy * h;
       p2.stickAngle = data.stickAngle;
       if (typeof data.hp === 'number') p2.hp = data.hp;
       updateWaveHUD();
+      if (p1.hp <= 0 && p2.hp <= 0 && waveRunning) {
+        finishWaveGame(false, `Ambos cayeron en la oleada ${currentWave}`);
+      }
     },
     onRemoteP1Dash: (data) => {
       if (!waveRunning || !p2.x) return;
       applyDashImpulse(p2, data.angle, 1.45, 0.35);
     },
+    onRemoteWaveRematchVote: () => {
+      updateWaveRematchUI();
+      if (mpState.myRematchVoted && mpState.rivalRematchVoted && !mpState.rivalLeftMatch) {
+        startWaveMode(true);
+      }
+    },
     onWaveRivalLeft: () => {
       if (p2) p2.hp = 0;
       updateWaveHUD();
+      updateWaveRematchUI();
       if (waveRunning) {
         showWaveBanner(`⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó`, 2.2);
+        if (p1.hp <= 0) {
+          finishWaveGame(false, `Caíste en la oleada ${currentWave} (compañero desconectado)`);
+        }
       }
     }
   });
@@ -1339,8 +1416,23 @@ export function initWaves() {
     }
   });
 
-  document.getElementById('wave-restart-btn').onclick = () => {
-    startWaveMode(mpState.gameMode === 'wave_coop');
+  waveRestartBtn.onclick = () => {
+    if (mpState.gameMode === 'wave_coop') {
+      if (mpState.rivalLeftMatch) {
+        updateWaveRematchUI();
+        return;
+      }
+      mpState.myRematchVoted = true;
+      if (mpState.conn && mpState.conn.open) {
+        try { mpState.conn.send({ type: 'wave_rematch_vote' }); } catch (_) {}
+      }
+      updateWaveRematchUI();
+      if (mpState.myRematchVoted && mpState.rivalRematchVoted) {
+        startWaveMode(true);
+      }
+      return;
+    }
+    startWaveMode(false);
   };
 
   const exitWaveToMenu = () => {
@@ -1349,7 +1441,7 @@ export function initWaves() {
     openModeMenu(true);
   };
   document.getElementById('exit-wave-btn').onclick = exitWaveToMenu;
-  document.getElementById('wave-menu-btn').onclick = exitWaveToMenu;
+  waveMenuBtn.onclick = exitWaveToMenu;
 
   window.addEventListener('resize', () => {
     if (waveRunning) {
