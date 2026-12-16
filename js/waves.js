@@ -73,7 +73,7 @@ function updateWaveHUD() {
   const p2Box = document.getElementById('wave-p2-box');
   if (mpState.gameMode === 'wave_coop') {
     p2Box.style.display = 'block';
-    document.getElementById('wave-p2-label').textContent = mpState.rivalNickname || 'ALIADO';
+    document.getElementById('wave-p2-label').textContent = mpState.rivalNickname || 'COMPAÑERO';
     document.getElementById('wave-p2-hp').textContent = Math.max(0, p2.hp).toFixed(1);
     document.getElementById('wave-p2-fill').style.width = `${Math.max(0, (p2.hp / p2.maxHp) * 100)}%`;
   } else {
@@ -98,7 +98,7 @@ function addSparks(x, y, color, count = 12) {
 }
 
 function applyDashImpulse(unit, angle, boostMult = 1.45, duration = 0.35) {
-  const baseSpd = unit.baseSpeed || Math.max(waveCanvas.width, waveCanvas.height) * 0.36;
+  const baseSpd = unit.baseSpeed || Math.max(waveCanvas.width, waveCanvas.height) * 0.34;
   const dashSpd = baseSpd * boostMult;
   unit.vx = Math.cos(angle) * dashSpd;
   unit.vy = Math.sin(angle) * dashSpd;
@@ -122,7 +122,6 @@ function aimP1ToMouse() {
   if (Math.hypot(dx, dy) > 2) p1.stickAngle = Math.atan2(dy, dx);
 }
 
-// Segmento único de espada (misma lógica para dibujo y choque)
 function getSwordSegment(entity) {
   const startR = entity.r * 0.7;
   const len = entity.stickLen || entity.r * 2.2;
@@ -292,25 +291,33 @@ function serializeWaveSnapshot() {
   };
 }
 
+function lerpVal(a, b, t) {
+  return a + (b - a) * t;
+}
+
 function applyRemoteWaveSnapshot(data) {
   const w = waveCanvas.width || 1;
   const h = waveCanvas.height || 1;
   currentWave = data.wave || currentWave;
 
+  // En cliente coop, p1 es la bola local: solo sincronizamos hp si cambia drásticamente, sin pisar su posición
+  if (data.p1 && !mpState.isHost) {
+    if (typeof data.p1.hp === 'number') p1.hp = data.p1.hp;
+  }
+
+  // Sincronización del compañero con interpolación suave para evitar tirones
   if (data.p2) {
-    p2.x = data.p2.nx * w; p2.y = data.p2.ny * h;
-    p2.vx = data.p2.nvx * w; p2.vy = data.p2.nvy * h;
+    const targetX = data.p2.nx * w;
+    const targetY = data.p2.ny * h;
+    p2.x = p2.x ? lerpVal(p2.x, targetX, 0.55) : targetX;
+    p2.y = p2.y ? lerpVal(p2.y, targetY, 0.55) : targetY;
+    p2.vx = data.p2.nvx * w;
+    p2.vy = data.p2.nvy * h;
     p2.stickAngle = data.p2.stickAngle;
     p2.hp = data.p2.hp;
     p2.dashBoostTimer = data.p2.dashBoostTimer || 0;
   }
-  if (data.p1 && !mpState.isHost) {
-    p1.x = data.p1.nx * w; p1.y = data.p1.ny * h;
-    p1.vx = data.p1.nvx * w; p1.vy = data.p1.nvy * h;
-    p1.stickAngle = data.p1.stickAngle;
-    p1.hp = data.p1.hp;
-    p1.dashBoostTimer = data.p1.dashBoostTimer || 0;
-  }
+
   if (!mpState.isHost) {
     enemies = (data.enemies || []).map(e => ({ ...e, x: e.nx * w, y: e.ny * h }));
     projectiles = (data.projectiles || []).map(pr => ({ ...pr, x: pr.nx * w, y: pr.ny * h, vx: 0, vy: 0, life: 1 }));
@@ -364,19 +371,20 @@ export function startWaveMode(coop = false) {
   const h = waveCanvas.height;
   const r = Math.min(w, h) * 0.085;
   const spd = Math.max(w, h) * 0.34;
-  const ang1 = (Math.random() - 0.5) * 1.1;
-  const ang2 = Math.PI + (Math.random() - 0.5) * 1.1;
+  const ang1 = -0.35;
+  const ang2 = Math.PI + 0.35;
 
+  // Separados en lados opuestos para que no inicien pegados
   p1 = {
-    x: w * 0.3, y: h * 0.55, vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
+    x: w * 0.25, y: h * 0.5, vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: 0, prevStickAngle: 0, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p1Img, color: '#2ed573'
   };
 
   p2 = {
-    x: w * 0.7, y: h * 0.55, vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
-    baseSpeed: spd * 0.92, r, hp: 135, maxHp: 135, stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0,
+    x: w * 0.75, y: h * 0.5, vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
+    baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p2Img, color: '#1e90ff'
   };
@@ -402,7 +410,7 @@ export function startWaveMode(coop = false) {
 
 function finishWaveGame(victory, reasonText = '') {
   waveRunning = false;
-  document.getElementById('wave-end-title').textContent = victory ? '🏆 ¡30 OLEADAS COMPLETADAS!' : '💀 ¡CAÍSTE EN OLEADAS!';
+  document.getElementById('wave-end-title').textContent = victory ? '🏆 ¡30 OLEADAS COMPLETADAS!' : '💀 ¡FIN EN OLEADAS!';
   document.getElementById('wave-end-title').style.color = victory ? '#2ed573' : '#ff4757';
   document.getElementById('wave-end-sub').textContent = reasonText || `Llegaste a la oleada ${currentWave} de ${TOTAL_WAVES}`;
   document.getElementById('wave-rematch-status').textContent = '';
@@ -459,11 +467,11 @@ function resolveBallToBallCollision(a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
-  const minDist = a.r + b.r;
+  const minDist = a.r + b.r + 4;
   if (dist > 0 && dist < minDist) {
     const nx = dx / dist;
     const ny = dy / dist;
-    const overlap = (minDist - dist) * 0.5;
+    const overlap = (minDist - dist) * 0.6;
     a.x -= nx * overlap;
     a.y -= ny * overlap;
     b.x += nx * overlap;
@@ -473,7 +481,7 @@ function resolveBallToBallCollision(a, b) {
     const rvy = b.vy - a.vy;
     const velAlongNormal = rvx * nx + rvy * ny;
     if (velAlongNormal < 0) {
-      const impulse = -velAlongNormal * 0.7;
+      const impulse = -velAlongNormal * 0.75;
       a.vx -= nx * impulse;
       a.vy -= ny * impulse;
       b.vx += nx * impulse;
@@ -539,7 +547,6 @@ function updateEnemyAIAndAbility(en, dt) {
       }
       en.skillTimer = en.isBoss ? 3.2 : 3.4;
     } else if (en.ability === 'quick_dash' || en.ability === 'viper_dash' || en.ability === 'phase_dash' || en.ability === 'slam_dash' || en.ability === 'bounce_surge') {
-      // Dash enemigo: cambia dirección y aumenta un poco para luego estabilizarse
       applyDashImpulse(en, aimAngle, 1.38, 0.32);
       addSparks(en.x, en.y, en.color, 10);
       en.skillTimer = 2.6;
@@ -558,7 +565,6 @@ function updateEnemyAIAndAbility(en, dt) {
   }
 }
 
-// Movimiento normal estable: mantiene su rapidez base y solo se acelera brevemente al hacer dash
 function stepBounceEntity(ent, dt, minRatio = 0.34) {
   const w = waveCanvas.width;
   const h = waveCanvas.height;
@@ -1133,7 +1139,7 @@ function waveLoop(now) {
 
     if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
       waveSyncTimer += dt;
-      if (waveSyncTimer >= 0.05) {
+      if (waveSyncTimer >= 0.11) {
         waveSyncTimer = 0;
         mpState.conn.send(serializeWaveSnapshot());
       }
@@ -1142,7 +1148,7 @@ function waveLoop(now) {
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
     waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.05 && mpState.conn && mpState.conn.open) {
+    if (waveSyncTimer >= 0.11 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
@@ -1189,7 +1195,7 @@ function waveLoop(now) {
   });
 
   if (mpState.gameMode === 'wave_coop' && p2.hp > 0) {
-    drawBallWithStick(p2, mpState.rivalNickname || 'ALIADO', false);
+    drawBallWithStick(p2, mpState.rivalNickname || 'COMPAÑERO', false);
   }
   if (p1.hp > 0) {
     drawBallWithStick(p1, sessionState.playerNickname, false);
@@ -1243,8 +1249,12 @@ export function initWaves() {
     onRemoteP2Input: (data) => {
       if (!waveRunning || !mpState.isHost || !p2.x) return;
       const w = waveCanvas.width || 1; const h = waveCanvas.height || 1;
-      p2.x = data.nx * w; p2.y = data.ny * h;
-      p2.vx = data.nvx * w; p2.vy = data.nvy * h;
+      const targetX = data.nx * w;
+      const targetY = data.ny * h;
+      p2.x = lerpVal(p2.x, targetX, 0.55);
+      p2.y = lerpVal(p2.y, targetY, 0.55);
+      p2.vx = data.nvx * w;
+      p2.vy = data.nvy * h;
       p2.stickAngle = data.stickAngle;
       if (typeof data.hp === 'number') p2.hp = data.hp;
       updateWaveHUD();
@@ -1257,7 +1267,7 @@ export function initWaves() {
       if (p2) p2.hp = 0;
       updateWaveHUD();
       if (waveRunning) {
-        finishWaveGame(true, `🏆 ¡VICTORIA AUTOMÁTICA! ${mpState.rivalNickname} se desconectó`);
+        showWaveBanner(`⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó`, 2.2);
       }
     }
   });

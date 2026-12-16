@@ -113,6 +113,7 @@ export function cleanupPeer(sendLeaveNotice = true) {
   mpState.isHost = false;
   mpState.myRematchVoted = false;
   mpState.rivalRematchVoted = false;
+  mpState.rivalLeftMatch = false;
 }
 
 export function openModeMenu(shouldSave = true) {
@@ -145,12 +146,12 @@ function generateRoomCode(prefix = '') {
 
 function getCompressedSkinDataUrl() {
   const tmp = document.createElement('canvas');
-  tmp.width = 80; tmp.height = 80;
-  tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 80, 80);
-  return tmp.toDataURL('image/jpeg', 0.65);
+  tmp.width = 72; tmp.height = 72;
+  tmp.getContext('2d').drawImage(drawCanvas, 0, 0, 72, 72);
+  return tmp.toDataURL('image/jpeg', 0.58);
 }
 
-function awardAutoDisconnectWin() {
+function handlePeerDisconnect() {
   if (mpState.rivalLeftMatch) return;
   mpState.rivalLeftMatch = true;
 
@@ -229,15 +230,15 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
     } else if (data.type === 'wave_p1_dash') {
       waveCallbacks.onRemoteP1Dash(data);
     } else if (data.type === 'rival_left') {
-      awardAutoDisconnectWin();
+      handlePeerDisconnect();
     }
   });
 
   mpState.conn.on('close', () => {
-    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') awardAutoDisconnectWin();
+    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') handlePeerDisconnect();
   });
   mpState.conn.on('error', () => {
-    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') awardAutoDisconnectWin();
+    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') handlePeerDisconnect();
   });
 }
 
