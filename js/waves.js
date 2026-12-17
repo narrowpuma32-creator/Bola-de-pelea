@@ -38,6 +38,10 @@ let floatingTexts = [];
 let bannerTimer = 0;
 let screenShake = 0;
 let waveSyncTimer = 0;
+let lastHudHp1 = -1;
+let lastHudHp2 = -1;
+let lastHudWave = -1;
+let lastHudRemaining = -1;
 let nextEntityId = 1;
 let showHitboxes = false;
 
@@ -60,7 +64,7 @@ function lerpVal(a, b, t) {
 }
 
 function sendWaveFx(kind, x, y, text, color, big = false, shake = 0) {
-  if (mpState.gameMode !== 'wave_coop' || !mpState.conn || !mpState.conn.open) return;
+  if (mpState.gameMode !== 'wave_coop' || mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open) return;
   const w = waveCanvas.width || 1;
   const h = waveCanvas.height || 1;
   try {
@@ -85,29 +89,40 @@ function showWaveBanner(text, duration = 1.6) {
 
 function createAllySkin() {
   const off = document.createElement('canvas');
-  off.width = 160; off.height = 160;
+  off.width = 120; off.height = 120;
   const octx = off.getContext('2d');
-  octx.fillStyle = '#1e90ff'; octx.fillRect(0, 0, 160, 160);
+  octx.fillStyle = '#1e90ff'; octx.fillRect(0, 0, 120, 120);
   octx.fillStyle = '#ffffff';
-  octx.beginPath(); octx.arc(56, 68, 12, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(104, 68, 12, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(42, 51, 9, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(78, 51, 9, 0, Math.PI * 2); octx.fill();
   octx.fillStyle = '#0c1c36';
-  octx.beginPath(); octx.arc(58, 68, 5.5, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(102, 68, 5.5, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(44, 51, 4, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(76, 51, 4, 0, Math.PI * 2); octx.fill();
   return off.toDataURL();
 }
 
-function updateWaveHUD() {
+function updateWaveHUD(force = false) {
   const myHp = Math.max(0, p1.hp ?? 135);
   const myMaxHp = p1.maxHp || 135;
+  const allyHp = Math.max(0, p2.hp ?? 135);
+  const allyMaxHp = p2.maxHp || 135;
+  const totalRemaining = enemies.length + spawnQueue.length;
+
+  if (!force && myHp === lastHudHp1 && allyHp === lastHudHp2 && currentWave === lastHudWave && totalRemaining === lastHudRemaining) {
+    return;
+  }
+
+  lastHudHp1 = myHp;
+  lastHudHp2 = allyHp;
+  lastHudWave = currentWave;
+  lastHudRemaining = totalRemaining;
+
   document.getElementById('wave-p1-label').textContent = sessionState.playerNickname;
   document.getElementById('wave-p1-hp').textContent = myHp.toFixed(1);
   document.getElementById('wave-p1-fill').style.width = `${Math.max(0, (myHp / myMaxHp) * 100)}%`;
 
   const p2Box = document.getElementById('wave-p2-box');
   if (mpState.gameMode === 'wave_coop') {
-    const allyHp = Math.max(0, p2.hp ?? 135);
-    const allyMaxHp = p2.maxHp || 135;
     p2Box.style.display = 'block';
     document.getElementById('wave-p2-label').textContent = mpState.rivalNickname || 'COMPAÑERO';
     document.getElementById('wave-p2-hp').textContent = allyHp.toFixed(1);
@@ -116,7 +131,6 @@ function updateWaveHUD() {
     p2Box.style.display = 'none';
   }
 
-  const totalRemaining = enemies.length + spawnQueue.length;
   document.getElementById('wave-counter-badge').textContent = `🌊 OLEADA ${currentWave} / ${TOTAL_WAVES}`;
   document.getElementById('wave-enemies-badge').textContent = `Enemigos: ${totalRemaining}`;
 }
@@ -126,7 +140,7 @@ function updateWaveRematchUI() {
   if (mpState.rivalLeftMatch) {
     waveRestartBtn.disabled = true;
     waveRestartBtn.style.opacity = '0.45';
-    waveRematchStatus.textContent = `⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó — no se puede pedir revancha`;
+    waveRematchStatus.textContent = `⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó — seguís jugando solo`;
     return;
   }
 
@@ -137,16 +151,16 @@ function updateWaveRematchUI() {
 }
 
 function addFloat(x, y, text, color, big = false) {
-  if (floatingTexts.length > 24) floatingTexts.shift();
+  if (floatingTexts.length > 18) floatingTexts.shift();
   floatingTexts.push({ x, y, vy: big ? -72 : -50, text, color, big, life: 0.85, maxLife: 0.85 });
 }
 
-function addSparks(x, y, color, count = 8) {
-  const actual = Math.min(count, Math.max(2, 60 - particles.length));
+function addSparks(x, y, color, count = 7) {
+  const actual = Math.min(count, Math.max(2, 42 - particles.length));
   for (let i = 0; i < actual; i++) {
     const a = Math.random() * Math.PI * 2;
-    const s = 80 + Math.random() * 220;
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + Math.random() * 0.18, maxLife: 0.43, color });
+    const s = 80 + Math.random() * 210;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.24 + Math.random() * 0.16, maxLife: 0.4, color });
   }
 }
 
@@ -162,9 +176,9 @@ function triggerPlayerDash(angle) {
   if (p1.dashCooldown > 0 || p1.hp <= 0) return;
   applyDashImpulse(p1, angle, 1.45, 0.35);
   p1.dashCooldown = 2.6;
-  addSparks(p1.x, p1.y, '#70a1ff', 8);
-  if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
-    mpState.conn.send({ type: 'wave_p1_dash', angle });
+  addSparks(p1.x, p1.y, '#70a1ff', 7);
+  if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
+    try { mpState.conn.send({ type: 'wave_p1_dash', angle }); } catch (_) {}
   }
 }
 
@@ -175,7 +189,10 @@ function aimP1ToMouse() {
   if (Math.hypot(dx, dy) > 2) p1.stickAngle = Math.atan2(dy, dx);
 }
 
-function getSwordSegment(entity) {
+function getSwordSegment(entity, angleOverride = null, posOverride = null) {
+  const ang = angleOverride !== null ? angleOverride : entity.stickAngle;
+  const bx = posOverride ? posOverride.x : entity.x;
+  const by = posOverride ? posOverride.y : entity.y;
   const startR = entity.r * 0.7;
   const len = entity.stickLen || entity.r * 2.2;
   const width = entity.stickWidth || Math.max(10, entity.r * 0.32);
@@ -185,11 +202,11 @@ function getSwordSegment(entity) {
     len,
     endR,
     width,
-    x1: entity.x + Math.cos(entity.stickAngle) * startR,
-    y1: entity.y + Math.sin(entity.stickAngle) * startR,
-    x2: entity.x + Math.cos(entity.stickAngle) * endR,
-    y2: entity.y + Math.sin(entity.stickAngle) * endR,
-    radius: width * 0.65
+    x1: bx + Math.cos(ang) * startR,
+    y1: by + Math.sin(ang) * startR,
+    x2: bx + Math.cos(ang) * endR,
+    y2: by + Math.sin(ang) * endR,
+    radius: width * 0.68
   };
 }
 
@@ -201,6 +218,17 @@ function distToSeg(px, py, x1, y1, x2, y2) {
   const cx = x1 + t * dx;
   const cy = y1 + t * dy;
   return { dist: Math.hypot(px - cx, py - cy), t, cx, cy };
+}
+
+function distPointToSweptSegment(px, py, segCurr, segPrev) {
+  const dCurr = distToSeg(px, py, segCurr.x1, segCurr.y1, segCurr.x2, segCurr.y2);
+  if (!segPrev) return dCurr;
+  const mx1 = (segCurr.x1 + segPrev.x1) * 0.5;
+  const my1 = (segCurr.y1 + segPrev.y1) * 0.5;
+  const mx2 = (segCurr.x2 + segPrev.x2) * 0.5;
+  const my2 = (segCurr.y2 + segPrev.y2) * 0.5;
+  const dMid = distToSeg(px, py, mx1, my1, mx2, my2);
+  return dMid.dist < dCurr.dist ? dMid : dCurr;
 }
 
 function segmentsIntersect(a, b) {
@@ -243,6 +271,8 @@ function spawnEnemyInstance(def, customPos = null) {
     ...def,
     x: pt.x,
     y: pt.y,
+    prevX: pt.x,
+    prevY: pt.y,
     vx: Math.cos(toCenter) * spd,
     vy: Math.sin(toCenter) * spd,
     baseSpeed: spd,
@@ -313,7 +343,7 @@ function healPlayerUnit(unit, amount) {
   const actual = Math.round((unit.hp - before) * 10) / 10;
   if (actual > 0) {
     const txt = `+${actual.toFixed(0)} ❤️`;
-    addSparks(unit.x, unit.y, '#ff4757', 8);
+    addSparks(unit.x, unit.y, '#ff4757', 7);
     addFloat(unit.x, unit.y - unit.r - 12, txt, '#ff6b81', true);
     sendWaveFx('heal', unit.x, unit.y - unit.r - 12, txt, '#ff6b81', true, 0);
     updateWaveHUD();
@@ -359,7 +389,6 @@ function applyRemoteWaveSnapshot(data) {
   const h = waveCanvas.height || 1;
   currentWave = data.wave || currentWave;
 
-  // Cada jugador mantiene su vida individual: el cliente usa p1.hp propio y p2.hp para el host
   if (typeof data.clientHp === 'number' && Math.abs(data.clientHp - p1.hp) > 0.05) {
     p1.hp = data.clientHp;
   }
@@ -370,6 +399,7 @@ function applyRemoteWaveSnapshot(data) {
     const allyY = Math.max(r, Math.min(h - r, data.hostState.ny * h));
     p2.tx = allyX;
     p2.ty = allyY;
+    p2.prevStickAngle = p2.stickAngle;
     p2.stickAngle = data.hostState.stickAngle;
     if (typeof data.hostState.hp === 'number') p2.hp = data.hostState.hp;
     p2.dashBoostTimer = data.hostState.dashBoostTimer || 0;
@@ -425,7 +455,7 @@ function loadWave(waveNum) {
 
   const boss = plan.find(e => e.isBoss);
   showWaveBanner(boss ? `⚠️ OLEADA ${currentWave} - ¡JEFE: ${boss.name}!` : `🌊 OLEADA ${currentWave} / ${TOTAL_WAVES}`, 1.7);
-  updateWaveHUD();
+  updateWaveHUD(true);
 }
 
 export function startWaveMode(coop = false) {
@@ -433,6 +463,10 @@ export function startWaveMode(coop = false) {
   mpState.myRematchVoted = false;
   mpState.rivalRematchVoted = false;
   mpState.rivalLeftMatch = false;
+  lastHudHp1 = -1;
+  lastHudHp2 = -1;
+  lastHudWave = -1;
+  lastHudRemaining = -1;
 
   saveCurrentSlot(true);
   p1Img.src = drawCanvas.toDataURL();
@@ -470,7 +504,7 @@ export function startWaveMode(coop = false) {
   const startY2 = h * 0.55;
 
   p1 = {
-    x: startX1, y: startY1, tx: startX1, ty: startY1,
+    x: startX1, y: startY1, prevX: startX1, prevY: startY1, tx: startX1, ty: startY1,
     vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: 0, prevStickAngle: 0, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
@@ -478,7 +512,7 @@ export function startWaveMode(coop = false) {
   };
 
   p2 = {
-    x: startX2, y: startY2, tx: startX2, ty: startY2,
+    x: startX2, y: startY2, prevX: startX2, prevY: startY2, tx: startX2, ty: startY2,
     vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0,
     stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
@@ -528,17 +562,14 @@ function damagePlayerUnit(unit, dmg, label = '') {
   unit.invuln = 0.45;
   screenShake = 6;
   const txt = `${label}-${dmg.toFixed(1)}`;
-  addSparks(unit.x, unit.y, '#ff4757', 8);
+  addSparks(unit.x, unit.y, '#ff4757', 7);
   addFloat(unit.x, unit.y - unit.r - 10, txt, '#ff6b81', false);
   sendWaveFx('hit_player', unit.x, unit.y - unit.r - 10, txt, '#ff6b81', false, 5);
   updateWaveHUD();
 
-  if (mpState.gameMode === 'wave_solo') {
-    if (unit.hp <= 0) finishWaveGame(false, `Derrotado en la oleada ${currentWave}`);
-  } else if (mpState.gameMode === 'wave_coop') {
-    if (p1.hp <= 0 && p2.hp <= 0 && waveRunning) {
-      finishWaveGame(false, `Ambos cayeron en la oleada ${currentWave}`);
-    }
+  const bothDead = mpState.gameMode === 'wave_coop' ? (p1.hp <= 0 && p2.hp <= 0) : (p1.hp <= 0);
+  if (bothDead && waveRunning) {
+    finishWaveGame(false, mpState.gameMode === 'wave_coop' ? `Ambos cayeron en la oleada ${currentWave}` : `Derrotado en la oleada ${currentWave}`);
   }
 }
 
@@ -548,12 +579,12 @@ function damageEnemyUnit(enemy, dmg, isCrit) {
   enemy.invuln = 0.16;
   const txt = isCrit ? `💥 -${dmg.toFixed(1)}` : `-${dmg.toFixed(1)}`;
   const col = isCrit ? '#ffdd59' : '#7bed9f';
-  addSparks(enemy.x, enemy.y, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 10 : 6);
+  addSparks(enemy.x, enemy.y, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 9 : 5);
   addFloat(enemy.x, enemy.y - enemy.r - 8, txt, col, isCrit);
   sendWaveFx('hit_enemy', enemy.x, enemy.y - enemy.r - 8, txt, col, isCrit, isCrit ? 4 : 0);
 
   if (enemy.hp <= 0) {
-    addSparks(enemy.x, enemy.y, enemy.color, enemy.isBoss ? 18 : 10);
+    addSparks(enemy.x, enemy.y, enemy.color, enemy.isBoss ? 14 : 8);
     if (enemy.id === 'boss_spider' || enemy.id === 'boss_venom_queen') {
       spawnSpiderlingsOnDeath(enemy.x, enemy.y);
     }
@@ -577,11 +608,11 @@ function resolveBallToBallCollision(a, b, isAllies = false) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
-  const minDist = a.r + b.r + 4;
+  const minDist = a.r + b.r + 3;
   if (dist > 0 && dist < minDist) {
     const nx = dx / dist;
     const ny = dy / dist;
-    const overlap = (minDist - dist) * 0.6;
+    const overlap = (minDist - dist) * 0.55;
     a.x -= nx * overlap;
     a.y -= ny * overlap;
     b.x += nx * overlap;
@@ -591,7 +622,7 @@ function resolveBallToBallCollision(a, b, isAllies = false) {
     const rvy = b.vy - a.vy;
     const velAlongNormal = rvx * nx + rvy * ny;
     if (velAlongNormal < 0) {
-      const impulse = -velAlongNormal * 0.75;
+      const impulse = -velAlongNormal * 0.72;
       a.vx -= nx * impulse;
       a.vy -= ny * impulse;
       b.vx += nx * impulse;
@@ -609,10 +640,12 @@ function updateEnemyAIAndAbility(en, dt) {
   if (en.swordHitCooldown > 0) en.swordHitCooldown = Math.max(0, en.swordHitCooldown - dt);
   if (en.swordClashCooldown > 0) en.swordClashCooldown = Math.max(0, en.swordClashCooldown - dt);
 
-  const targets = [p1];
-  if (mpState.gameMode === 'wave_coop' && p2.hp > 0) targets.push(p2);
-  const aliveTargets = targets.filter(t => t.hp > 0);
-  const nearest = aliveTargets.sort((a, b) => Math.hypot(a.x - en.x, a.y - en.y) - Math.hypot(b.x - en.x, b.y - en.y))[0];
+  en.prevStickAngle = en.stickAngle;
+
+  const targets = [];
+  if (p1.hp > 0) targets.push(p1);
+  if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) targets.push(p2);
+  const nearest = targets.sort((a, b) => Math.hypot(a.x - en.x, a.y - en.y) - Math.hypot(b.x - en.x, b.y - en.y))[0];
   const aimAngle = nearest ? Math.atan2(nearest.y - en.y, nearest.x - en.x) : en.stickAngle;
 
   if (en.role === 'clumsy_sword') {
@@ -635,7 +668,6 @@ function updateEnemyAIAndAbility(en, dt) {
   while (angDiff > Math.PI) angDiff -= Math.PI * 2;
   while (angDiff < -Math.PI) angDiff += Math.PI * 2;
   en.angularVel = Math.abs(angDiff) / Math.max(0.001, dt);
-  en.prevStickAngle = en.stickAngle;
 
   en.skillTimer -= dt;
   if (en.skillTimer <= 0 && nearest) {
@@ -658,7 +690,7 @@ function updateEnemyAIAndAbility(en, dt) {
       en.skillTimer = en.isBoss ? 3.2 : 3.4;
     } else if (en.ability === 'quick_dash' || en.ability === 'viper_dash' || en.ability === 'phase_dash' || en.ability === 'slam_dash' || en.ability === 'bounce_surge') {
       applyDashImpulse(en, aimAngle, 1.38, 0.32);
-      addSparks(en.x, en.y, en.color, 8);
+      addSparks(en.x, en.y, en.color, 7);
       en.skillTimer = 2.6;
     } else if (en.ability === 'spider_trap_swarm') {
       traps.push({ x: nearest.x, y: nearest.y, r: Math.max(22, en.r * 0.75), life: 3.4, dmg: 6.5 });
@@ -679,6 +711,9 @@ function stepBounceEntity(ent, dt, minRatio = 0.34) {
   const w = waveCanvas.width;
   const h = waveCanvas.height;
   const targetSpd = ent.baseSpeed || (Math.max(w, h) * minRatio);
+
+  ent.prevX = ent.x;
+  ent.prevY = ent.y;
 
   if (ent.rootTimer > 0) {
     ent.rootTimer = Math.max(0, ent.rootTimer - dt);
@@ -717,6 +752,7 @@ function resolveSwordCombat(playerUnit, en) {
   if (!playerUnit || playerUnit.hp <= 0 || !en || en.hp <= 0) return;
 
   const pSword = getSwordSegment(playerUnit);
+  const pSwordPrev = getSwordSegment(playerUnit, playerUnit.prevStickAngle, { x: playerUnit.prevX ?? playerUnit.x, y: playerUnit.prevY ?? playerUnit.y });
   const eHasSword = enemyHasSword(en);
   const eSword = eHasSword ? getSwordSegment(en) : null;
 
@@ -725,14 +761,14 @@ function resolveSwordCombat(playerUnit, en) {
     if (clash.hit) {
       en.swordClashCooldown = 0.25;
       en.stickAngle += (en.clumsyDir || 1) * 0.45;
-      addSparks(clash.x, clash.y, '#ffdd59', 8);
+      addSparks(clash.x, clash.y, '#ffdd59', 7);
       addFloat(clash.x, clash.y - 10, '⚔️ CHOQUE', '#ffdd59', false);
       sendWaveFx('clash', clash.x, clash.y - 10, '⚔️ CHOQUE', '#ffdd59', false, 0);
     }
   }
 
   if (en.invuln <= 0) {
-    const hitBody = distToSeg(en.x, en.y, pSword.x1, pSword.y1, pSword.x2, pSword.y2);
+    const hitBody = distPointToSweptSegment(en.x, en.y, pSword, pSwordPrev);
     if (hitBody.dist <= en.r + pSword.radius) {
       const isCrit = playerUnit.dashBoostTimer > 0 || hitBody.t > 0.75 || Math.random() < 0.22;
       const dmg = Math.round((12 + Math.random() * 4) * (isCrit ? 1.7 : 1) * 10) / 10;
@@ -765,9 +801,10 @@ function resolveSwordCombat(playerUnit, en) {
 function checkPlayerWeaponDestroysProjectile(attacker, pr) {
   if (attacker.hp <= 0) return false;
   const sword = getSwordSegment(attacker);
-  const hit = distToSeg(pr.x, pr.y, sword.x1, sword.y1, sword.x2, sword.y2);
-  if (hit.dist <= pr.r + sword.radius + 2) {
-    addSparks(pr.x, pr.y, pr.color || '#ffdd59', 8);
+  const swordPrev = getSwordSegment(attacker, attacker.prevStickAngle, { x: attacker.prevX ?? attacker.x, y: attacker.prevY ?? attacker.y });
+  const hit = distPointToSweptSegment(pr.x, pr.y, sword, swordPrev);
+  if (hit.dist <= pr.r + sword.radius + 3) {
+    addSparks(pr.x, pr.y, pr.color || '#ffdd59', 7);
     addFloat(pr.x, pr.y - 8, '⚔️ BLOQUEADO', '#ffdd59', false);
     sendWaveFx('block', pr.x, pr.y - 8, '⚔️ BLOQUEADO', '#ffdd59', false, 0);
     return true;
@@ -1142,7 +1179,7 @@ function waveLoop(now) {
     ? (mpState.pcControlsEnabled ? '⚡ DASH LISTO (ESPACIO)' : '⚡ DASH LISTO (Desliza Izq.)')
     : `⏳ Dash ${p1.dashCooldown.toFixed(1)}s`;
 
-  const isCoopClient = mpState.gameMode === 'wave_coop' && !mpState.isHost;
+  const isCoopClient = mpState.gameMode === 'wave_coop' && !mpState.isHost && !mpState.rivalLeftMatch;
 
   if (!isCoopClient) {
     if (spawnQueue.length > 0) {
@@ -1162,10 +1199,13 @@ function waveLoop(now) {
     }
 
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
-    if (mpState.gameMode === 'wave_coop' && p2.hp > 0) {
+    if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
+      p2.prevX = p2.x;
+      p2.prevY = p2.y;
+      p2.prevStickAngle = p2.stickAngle;
       if (typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-        p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 15));
-        p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 15));
+        p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 16));
+        p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 16));
       }
       if (p2.invuln > 0) p2.invuln = Math.max(0, p2.invuln - dt);
       if (p2.dashBoostTimer > 0) p2.dashBoostTimer = Math.max(0, p2.dashBoostTimer - dt);
@@ -1176,7 +1216,9 @@ function waveLoop(now) {
       ho.life -= dt;
       ho.pulse = (ho.pulse || 0) + dt * 5;
       let picked = false;
-      [p1, ...(mpState.gameMode === 'wave_coop' ? [p2] : [])].forEach(u => {
+      const healers = [p1];
+      if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch) healers.push(p2);
+      healers.forEach(u => {
         if (!picked && u.hp > 0 && Math.hypot(u.x - ho.x, u.y - ho.y) <= u.r + ho.r) {
           if (healPlayerUnit(u, ho.heal || 15)) picked = true;
         }
@@ -1196,7 +1238,7 @@ function waveLoop(now) {
         resolveBallToBallCollision(p1, en, false);
         resolveSwordCombat(p1, en);
       }
-      if (enemies[i] && mpState.gameMode === 'wave_coop' && p2.hp > 0) {
+      if (enemies[i] && mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
         resolveBallToBallCollision(p2, enemies[i], false);
         resolveSwordCombat(p2, enemies[i]);
       }
@@ -1205,7 +1247,9 @@ function waveLoop(now) {
     for (let i = traps.length - 1; i >= 0; i--) {
       const tr = traps[i];
       tr.life -= dt;
-      [p1, ...(mpState.gameMode === 'wave_coop' ? [p2] : [])].forEach(u => {
+      const targets = [p1];
+      if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch) targets.push(p2);
+      targets.forEach(u => {
         if (u.hp > 0 && Math.hypot(u.x - tr.x, u.y - tr.y) < u.r + tr.r) {
           u.rootTimer = Math.max(u.rootTimer, 0.85);
           damagePlayerUnit(u, tr.dmg * dt * 1.6, '🕸️');
@@ -1221,13 +1265,15 @@ function waveLoop(now) {
       pr.life -= dt;
 
       let destroyed = checkPlayerWeaponDestroysProjectile(p1, pr);
-      if (!destroyed && mpState.gameMode === 'wave_coop' && p2.hp > 0) {
+      if (!destroyed && mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
         destroyed = checkPlayerWeaponDestroysProjectile(p2, pr);
       }
 
       let hit = false;
       if (!destroyed) {
-        [p1, ...(mpState.gameMode === 'wave_coop' ? [p2] : [])].forEach(u => {
+        const targets = [p1];
+        if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch) targets.push(p2);
+        targets.forEach(u => {
           if (!hit && u.hp > 0 && Math.hypot(u.x - pr.x, u.y - pr.y) < u.r + pr.r) {
             damagePlayerUnit(u, pr.dmg, '✨');
             hit = true;
@@ -1248,27 +1294,27 @@ function waveLoop(now) {
       }
     }
 
-    if (mpState.gameMode === 'wave_coop' && mpState.conn && mpState.conn.open) {
+    if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
       waveSyncTimer += dt;
-      if (waveSyncTimer >= 0.065) {
+      if (waveSyncTimer >= 0.09) {
         waveSyncTimer = 0;
-        mpState.conn.send(serializeWaveSnapshot());
+        try { mpState.conn.send(serializeWaveSnapshot()); } catch (_) {}
       }
     }
   } else {
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
 
     if (p2.hp > 0 && typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-      p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 15));
-      p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 15));
+      p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 16));
+      p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 16));
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const en = enemies[i];
       en.animPhase = (en.animPhase || 0) + dt * 5;
       if (typeof en.tx === 'number' && typeof en.ty === 'number') {
-        en.x = lerpVal(en.x, en.tx, Math.min(1, dt * 16));
-        en.y = lerpVal(en.y, en.ty, Math.min(1, dt * 16));
+        en.x = lerpVal(en.x, en.tx, Math.min(1, dt * 17));
+        en.y = lerpVal(en.y, en.ty, Math.min(1, dt * 17));
       } else {
         en.x += (en.vx || 0) * dt;
         en.y += (en.vy || 0) * dt;
@@ -1286,15 +1332,17 @@ function waveLoop(now) {
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
 
     waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.065 && mpState.conn && mpState.conn.open) {
+    if (waveSyncTimer >= 0.09 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
-      mpState.conn.send({
-        type: 'wave_p2_input',
-        nx: p1.x / w, ny: p1.y / h, nvx: p1.vx / w, nvy: p1.vy / h,
-        stickAngle: p1.stickAngle, hp: p1.hp
-      });
+      try {
+        mpState.conn.send({
+          type: 'wave_p2_input',
+          nx: p1.x / w, ny: p1.y / h, nvx: p1.vx / w, nvy: p1.vy / h,
+          stickAngle: p1.stickAngle, hp: p1.hp
+        });
+      } catch (_) {}
     }
   }
 
@@ -1333,7 +1381,7 @@ function waveLoop(now) {
     wctx.restore();
   });
 
-  if (mpState.gameMode === 'wave_coop' && p2.hp > 0) {
+  if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
     drawBallWithStick(p2, mpState.rivalNickname || 'COMPAÑERO', false);
   }
   if (p1.hp > 0) {
@@ -1387,7 +1435,7 @@ export function initWaves() {
       p2Img.onload = () => {
         remoteSkinLoaded = true;
         if (p2) p2.img = p2Img;
-        updateWaveHUD();
+        updateWaveHUD(true);
       };
       p2Img.src = skinDataUrl;
     },
@@ -1395,7 +1443,7 @@ export function initWaves() {
       if (waveRunning) applyRemoteWaveSnapshot(data);
     },
     onRemoteP2Input: (data) => {
-      if (!waveRunning || !mpState.isHost || !p2.x) return;
+      if (!waveRunning || !mpState.isHost || !p2.x || mpState.rivalLeftMatch) return;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
       const r = p2.r || 16;
@@ -1411,7 +1459,7 @@ export function initWaves() {
       }
     },
     onRemoteP1Dash: (data) => {
-      if (!waveRunning || !p2.x) return;
+      if (!waveRunning || !p2.x || mpState.rivalLeftMatch) return;
       applyDashImpulse(p2, data.angle, 1.45, 0.35);
     },
     onRemoteWaveFx: (data) => {
@@ -1421,10 +1469,10 @@ export function initWaves() {
       const fxX = (data.nx || 0.5) * w;
       const fxY = (data.ny || 0.5) * h;
       const col = data.color || '#ffdd59';
-      if (data.kind === 'hit_enemy') addSparks(fxX, fxY, col, data.big ? 10 : 6);
-      else if (data.kind === 'hit_player') addSparks(fxX, fxY, '#ff4757', 8);
-      else if (data.kind === 'heal') addSparks(fxX, fxY, '#ff4757', 8);
-      else if (data.kind === 'block' || data.kind === 'clash') addSparks(fxX, fxY, '#ffdd59', 8);
+      if (data.kind === 'hit_enemy') addSparks(fxX, fxY, col, data.big ? 9 : 5);
+      else if (data.kind === 'hit_player') addSparks(fxX, fxY, '#ff4757', 7);
+      else if (data.kind === 'heal') addSparks(fxX, fxY, '#ff4757', 7);
+      else if (data.kind === 'block' || data.kind === 'clash') addSparks(fxX, fxY, '#ffdd59', 7);
       if (data.text) addFloat(fxX, fxY, data.text, col, !!data.big);
       if (data.shake) screenShake = Math.max(screenShake, data.shake);
     },
@@ -1436,12 +1484,12 @@ export function initWaves() {
     },
     onWaveRivalLeft: () => {
       if (p2) p2.hp = 0;
-      updateWaveHUD();
+      updateWaveHUD(true);
       updateWaveRematchUI();
       if (waveRunning) {
-        showWaveBanner(`⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó`, 2.2);
+        showWaveBanner(`⚠️ ${mpState.rivalNickname || 'Tu compañero'} se desconectó — seguís jugando`, 2.4);
         if (p1.hp <= 0) {
-          finishWaveGame(false, `Caíste en la oleada ${currentWave} (compañero desconectado)`);
+          finishWaveGame(false, `Caíste en la oleada ${currentWave}`);
         }
       }
     }

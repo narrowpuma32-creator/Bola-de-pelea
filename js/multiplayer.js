@@ -9,7 +9,17 @@ const ICE_CONFIG = {
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun3.l.google.com:19302' }
+    { urls: 'stun:stun3.l.google.com:19302' },
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject'
+    }
   ]
 };
 
@@ -35,6 +45,7 @@ export const mpState = {
 };
 
 let matchRetryTimer = null;
+let helloRetryTimer = null;
 let activeQueueRoomCode = null;
 let mpPanelOpen = false;
 let createPickerOpen = false;
@@ -95,6 +106,10 @@ function clearMatchRetry() {
   if (matchRetryTimer) {
     clearTimeout(matchRetryTimer);
     matchRetryTimer = null;
+  }
+  if (helloRetryTimer) {
+    clearTimeout(helloRetryTimer);
+    helloRetryTimer = null;
   }
 }
 
@@ -160,15 +175,15 @@ function getCompressedSkinDataUrl() {
   try {
     saveCurrentSlot(false);
     const tmp = document.createElement('canvas');
-    tmp.width = 48;
-    tmp.height = 48;
+    tmp.width = 40;
+    tmp.height = 40;
     const tctx = tmp.getContext('2d');
     tctx.fillStyle = '#1e272e';
-    tctx.fillRect(0, 0, 48, 48);
+    tctx.fillRect(0, 0, 40, 40);
     if (drawCanvas && drawCanvas.width > 0 && drawCanvas.height > 0) {
-      tctx.drawImage(drawCanvas, 0, 0, 48, 48);
+      tctx.drawImage(drawCanvas, 0, 0, 40, 40);
     }
-    return tmp.toDataURL('image/jpeg', 0.5);
+    return tmp.toDataURL('image/jpeg', 0.42);
   } catch (_) {
     return '';
   }
@@ -196,31 +211,33 @@ function applyReceivedSkin(skinDataUrl, rivalImgEl, p2ImgEl) {
 function handlePeerDisconnect() {
   if (mpState.rivalLeftMatch) return;
   mpState.rivalLeftMatch = true;
+  if (mpState.conn) {
+    mpState.conn = null;
+  }
 
   if (mpState.gameMode === 'wave_coop') {
     waveCallbacks.onWaveRivalLeft();
     return;
   }
 
+  // En PvP: el juego sigue corriendo sin congelarse si el rival apaga el celu o pierde señal
   battleCallbacks.onRivalLeft();
-  if (battleCallbacks.isBattleRunning()) {
-    battleCallbacks.endBattle(true, `🏆 ¡VICTORIA AUTOMÁTICA! ${mpState.rivalNickname} se desconectó`);
-  } else {
-    battleCallbacks.updateRematchUI();
-  }
+  battleCallbacks.updateRematchUI();
 }
 
 function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
   const mySkin = getCompressedSkinDataUrl();
+  let helloSent = false;
 
-  const sendHello = () => {
+  const sendHello = (force = false) => {
     if (!mpState.conn || !mpState.conn.open) return;
+    if (helloSent && !force) return;
+    helloSent = true;
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
-    const currentSkin = getCompressedSkinDataUrl() || mySkin;
     try {
       mpState.conn.send({
         type: 'hello',
-        skin: currentSkin,
+        skin: mySkin,
         nickname: sessionState.playerNickname,
         mode: resolvedMode
       });
@@ -231,9 +248,8 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
     clearMatchRetry();
     releaseQueueEntry();
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
-    sendHello();
-    setTimeout(sendHello, 400);
-    setTimeout(sendHello, 1100);
+    sendHello(true);
+    helloRetryTimer = setTimeout(() => sendHello(true), 800);
     modeMenuModal.style.display = 'none';
     if (resolvedMode === 'wave_coop') {
       waveCallbacks.startWaveMode(true);
@@ -257,8 +273,8 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
       if (data.mode && !mpState.isHost) {
         mpState.roomMode = data.mode;
       }
-      if (mpState.isHost) {
-        sendHello();
+      if (mpState.isHost && !helloSent) {
+        sendHello(true);
       }
     } else if (data.type === 'state') {
       battleCallbacks.onRemoteState(data);
@@ -360,7 +376,7 @@ function joinRoomByCode(targetCode, fallbackMode, isQuickMatch, slotIndex, rival
   mpState.peer = new Peer({ config: ICE_CONFIG });
 
   mpState.peer.on('open', () => {
-    mpState.conn = mpState.peer.connect(`PBC-SALA-${code}`, { reliable: true });
+    mpState.conn = mpState.peer.connect(`PBC-SALA-${code}`, { reliable: false });
     setupConnectionListeners(rivalImgEl, p2ImgEl, inferredMode);
   });
 

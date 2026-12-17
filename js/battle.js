@@ -5,7 +5,7 @@ import { mpState, openModeMenu, registerBattleHooks } from './multiplayer.js';
 const editorScreen = document.getElementById('editor-screen');
 const battleScreen = document.getElementById('battle-screen');
 const arenaCanvas = document.getElementById('arena-canvas');
-const actx = arenaCanvas.getContext('2d');
+const actx = arenaCanvas.getContext('2d', { alpha: false });
 
 export const rivalImg = new Image();
 const playerImg = new Image();
@@ -16,6 +16,8 @@ let lastTime = 0;
 let screenShake = 0;
 let netSyncTimer = 0;
 let weaponClashCooldown = 0;
+let lastHudPHp = -1;
+let lastHudRHp = -1;
 
 let player = {};
 let rival = {};
@@ -35,21 +37,24 @@ const JOY_MAX_RADIUS = 55;
 
 function createAiSkin() {
   const off = document.createElement('canvas');
-  off.width = 240; off.height = 240;
+  off.width = 160; off.height = 160;
   const octx = off.getContext('2d');
-  octx.fillStyle = '#1e272e'; octx.fillRect(0, 0, 240, 240);
+  octx.fillStyle = '#1e272e'; octx.fillRect(0, 0, 160, 160);
   octx.fillStyle = '#ff4757';
-  octx.beginPath(); octx.arc(85, 105, 22, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(155, 105, 22, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(57, 70, 15, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(103, 70, 15, 0, Math.PI * 2); octx.fill();
   octx.fillStyle = '#ffffff';
-  octx.beginPath(); octx.arc(85, 105, 7, 0, Math.PI * 2); octx.fill();
-  octx.beginPath(); octx.arc(155, 105, 7, 0, Math.PI * 2); octx.fill();
-  octx.strokeStyle = '#ff6b81'; octx.lineWidth = 8;
-  octx.beginPath(); octx.moveTo(75, 165); octx.lineTo(165, 155); octx.stroke();
+  octx.beginPath(); octx.arc(57, 70, 5, 0, Math.PI * 2); octx.fill();
+  octx.beginPath(); octx.arc(103, 70, 5, 0, Math.PI * 2); octx.fill();
+  octx.strokeStyle = '#ff6b81'; octx.lineWidth = 6;
+  octx.beginPath(); octx.moveTo(50, 110); octx.lineTo(110, 103); octx.stroke();
   return off.toDataURL();
 }
 
-function updateBattleHUD() {
+function updateBattleHUD(force = false) {
+  if (!force && player.hp === lastHudPHp && rival.hp === lastHudRHp) return;
+  lastHudPHp = player.hp;
+  lastHudRHp = rival.hp;
   document.getElementById('player-hp-num').textContent = player.hp.toFixed(1);
   document.getElementById('player-hp-fill').style.width = `${(player.hp / player.maxHp) * 100}%`;
   document.getElementById('rival-hp-num').textContent = rival.hp.toFixed(1);
@@ -71,8 +76,8 @@ function updateRematchUI() {
   if (mpState.rivalLeftMatch) {
     rematchBtn.disabled = true;
     rematchBtn.classList.remove('voted');
-    rematchBtn.textContent = '🚫 Sin Revancha';
-    statusEl.textContent = `${mpState.rivalNickname} salió de la partida.`;
+    rematchBtn.textContent = '⚔️ Sin Rival (Sigue)';
+    statusEl.textContent = `${mpState.rivalNickname} se desconectó — podés seguir jugando solo.`;
     return;
   }
 
@@ -96,20 +101,22 @@ function endBattle(playerWon, customText = null) {
 
   txt.textContent = customText || (playerWon ? `🏆 ¡GANÓ ${winnerName}!` : `💀 GANÓ ${winnerName}`);
   txt.style.color = playerWon ? '#2ed573' : '#ff4757';
-  sub.textContent = customText ? `${sessionState.playerNickname} se lleva la victoria` : `${winnerName} venció a ${loserName}`;
+  sub.textContent = customText ? `${sessionState.playerNickname} sigue en la arena` : `${winnerName} venció a ${loserName}`;
   updateRematchUI();
   overlay.style.display = 'flex';
 }
 
 function spawnFloatingText(x, y, text, color, isCrit) {
-  floatingTexts.push({ x, y, vy: isCrit ? -75 : -52, text, color, isCrit, life: isCrit ? 0.95 : 0.7, maxLife: isCrit ? 0.95 : 0.7 });
+  if (floatingTexts.length > 18) floatingTexts.shift();
+  floatingTexts.push({ x, y, vy: isCrit ? -75 : -52, text, color, isCrit, life: isCrit ? 0.9 : 0.65, maxLife: isCrit ? 0.9 : 0.65 });
 }
 
 function spawnSparks(x, y, color, count) {
-  for (let i = 0; i < count; i++) {
+  const actual = Math.min(count, Math.max(2, 42 - particles.length));
+  for (let i = 0; i < actual; i++) {
     const a = Math.random() * Math.PI * 2;
-    const s = 90 + Math.random() * 290;
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + Math.random() * 0.22, maxLife: 0.47, color });
+    const s = 90 + Math.random() * 260;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.24 + Math.random() * 0.18, maxLife: 0.42, color });
   }
 }
 
@@ -119,7 +126,7 @@ function triggerDash(entity, angle) {
   entity.vy = Math.sin(angle) * dashSpeed;
   entity.dashCooldown = 3.0;
   entity.dashBoostTimer = 0.55;
-  spawnSparks(entity.x, entity.y, entity.color, 16);
+  spawnSparks(entity.x, entity.y, entity.color, 10);
 }
 
 function aimPlayerTowardsMouse() {
@@ -134,8 +141,8 @@ function performPcSpaceDash() {
   if (hasMouseAim) aimPlayerTowardsMouse();
   const angle = player.stickAngle;
   triggerDash(player, angle);
-  if (mpState.gameMode === 'mp' && mpState.conn && mpState.conn.open) {
-    mpState.conn.send({ type: 'dash', angle });
+  if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
+    try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
   }
 }
 
@@ -144,6 +151,8 @@ export function startBattle(mode = mpState.gameMode) {
   mpState.myRematchVoted = false;
   mpState.rivalRematchVoted = false;
   mpState.rivalLeftMatch = false;
+  lastHudPHp = -1;
+  lastHudRHp = -1;
 
   saveCurrentSlot(true);
   playerImg.src = drawCanvas.toDataURL();
@@ -171,7 +180,8 @@ export function startBattle(mode = mpState.gameMode) {
 
   const pAngle = (Math.random() - 0.5) * 1.2;
   player = {
-    x: w * 0.25, y: h * 0.5, vx: Math.cos(pAngle) * baseSpeed, vy: Math.sin(pAngle) * baseSpeed,
+    x: w * 0.25, y: h * 0.5, prevX: w * 0.25, prevY: h * 0.5,
+    vx: Math.cos(pAngle) * baseSpeed, vy: Math.sin(pAngle) * baseSpeed,
     r: radius, hp: 100.0, maxHp: 100.0, stickAngle: 0, prevStickAngle: 0, angularVel: 0,
     stickLen: stickLength, stickWidth: Math.max(9, radius * 0.3), dashCooldown: 0, dashBoostTimer: 0, invuln: 0,
     img: playerImg, color: '#2ed573'
@@ -181,7 +191,8 @@ export function startBattle(mode = mpState.gameMode) {
 
   const rAngle = Math.PI + (Math.random() - 0.5) * 1.2;
   rival = {
-    x: w * 0.75, y: h * 0.5, targetX: w * 0.75, targetY: h * 0.5, targetAngle: Math.PI,
+    x: w * 0.75, y: h * 0.5, prevX: w * 0.75, prevY: h * 0.5,
+    targetX: w * 0.75, targetY: h * 0.5, targetAngle: Math.PI,
     vx: Math.cos(rAngle) * baseSpeed, vy: Math.sin(rAngle) * baseSpeed, r: radius, hp: 100.0, maxHp: 100.0,
     stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0, stickLen: stickLength,
     stickWidth: Math.max(9, radius * 0.3), dashCooldown: 1.5, dashBoostTimer: 0, invuln: 0,
@@ -191,7 +202,7 @@ export function startBattle(mode = mpState.gameMode) {
   particles = []; floatingTexts = []; weaponClashCooldown = 0; screenShake = 0; netSyncTimer = 0;
   swipeTouchId = null; joyTouchId = null; joyActive = false;
 
-  updateBattleHUD();
+  updateBattleHUD(true);
   battleRunning = true;
   lastTime = performance.now();
   if (animFrameId) cancelAnimationFrame(animFrameId);
@@ -199,40 +210,45 @@ export function startBattle(mode = mpState.gameMode) {
 }
 
 function applyDamageToBall(defender, finalDmg, isCrit, hitX, hitY, knockAngle, fromPlayerAttack) {
-  if (mpState.rivalLeftMatch) return;
+  if (defender.hp <= 0) return;
   defender.hp = Math.max(0, Math.round((defender.hp - finalDmg) * 10) / 10);
   defender.invuln = 0.42;
-  screenShake = isCrit ? 13 : 6;
+  screenShake = isCrit ? 12 : 6;
 
   const knockForce = Math.max(arenaCanvas.width, arenaCanvas.height) * (isCrit ? 0.85 : 0.62);
   defender.vx = Math.cos(knockAngle) * knockForce;
   defender.vy = Math.sin(knockAngle) * knockForce;
 
-  spawnSparks(hitX, hitY, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 28 : 16);
+  spawnSparks(hitX, hitY, isCrit ? '#ffdd59' : '#ffa502', isCrit ? 14 : 9);
   const dmgLabel = isCrit ? `💥 -${finalDmg.toFixed(1)}!` : (defender === player ? `🤕 -${finalDmg.toFixed(1)}` : `-${finalDmg.toFixed(1)}`);
   const dmgColor = isCrit ? '#ffdd59' : (fromPlayerAttack ? '#ff6b81' : '#7bed9f');
   spawnFloatingText(defender.x, defender.y - defender.r - 12, dmgLabel, dmgColor, isCrit);
   updateBattleHUD();
 
-  if (mpState.gameMode === 'mp' && mpState.conn && mpState.conn.open) {
+  if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
     const w = arenaCanvas.width || 1;
     const h = arenaCanvas.height || 1;
-    mpState.conn.send({
-      type: 'state', nx: player.x / w, ny: player.y / h, nvx: player.vx / w, nvy: player.vy / h,
-      stickAngle: player.stickAngle, dashBoostTimer: player.dashBoostTimer, hp: player.hp
-    });
-    if (defender === rival && defender.hp <= 0) mpState.conn.send({ type: 'ko_sync' });
+    try {
+      mpState.conn.send({
+        type: 'state', nx: player.x / w, ny: player.y / h, nvx: player.vx / w, nvy: player.vy / h,
+        stickAngle: player.stickAngle, dashBoostTimer: player.dashBoostTimer, hp: player.hp
+      });
+      if (defender === rival && defender.hp <= 0) mpState.conn.send({ type: 'ko_sync' });
+    } catch (_) {}
   }
 
   if (defender.hp <= 0) endBattle(defender === rival);
 }
 
-function getStickSegment(entity) {
+function getStickSegment(entity, angleOverride = null, posOverride = null) {
+  const ang = angleOverride !== null ? angleOverride : entity.stickAngle;
+  const bx = posOverride ? posOverride.x : entity.x;
+  const by = posOverride ? posOverride.y : entity.y;
   return {
-    x1: entity.x + Math.cos(entity.stickAngle) * (entity.r * 0.75),
-    y1: entity.y + Math.sin(entity.stickAngle) * (entity.r * 0.75),
-    x2: entity.x + Math.cos(entity.stickAngle) * (entity.r + entity.stickLen),
-    y2: entity.y + Math.sin(entity.stickAngle) * (entity.r + entity.stickLen)
+    x1: bx + Math.cos(ang) * (entity.r * 0.75),
+    y1: by + Math.sin(ang) * (entity.r * 0.75),
+    x2: bx + Math.cos(ang) * (entity.r + entity.stickLen),
+    y2: by + Math.sin(ang) * (entity.r + entity.stickLen)
   };
 }
 
@@ -284,6 +300,10 @@ function updateAI(dt) {
 function updateRemoteRivalSmooth(dt) {
   if (mpState.rivalLeftMatch) return;
   const w = arenaCanvas.width; const h = arenaCanvas.height;
+  rival.prevX = rival.x;
+  rival.prevY = rival.y;
+  rival.prevStickAngle = rival.stickAngle;
+
   rival.targetX = Math.max(rival.r, Math.min(w - rival.r, rival.targetX + rival.vx * dt));
   rival.targetY = Math.max(rival.r, Math.min(h - rival.r, rival.targetY + rival.vy * dt));
   const lerp = Math.min(1, dt * 20);
@@ -299,7 +319,6 @@ function updateRemoteRivalSmooth(dt) {
   while (stepDiff > Math.PI) stepDiff -= Math.PI * 2;
   while (stepDiff < -Math.PI) stepDiff += Math.PI * 2;
   rival.angularVel = Math.abs(stepDiff) / Math.max(0.001, dt);
-  rival.prevStickAngle = rival.stickAngle;
 
   if (rival.dashBoostTimer > 0) rival.dashBoostTimer = Math.max(0, rival.dashBoostTimer - dt);
   if (rival.invuln > 0) rival.invuln = Math.max(0, rival.invuln - dt);
@@ -309,6 +328,9 @@ function updateBallPhysics(ball, dt) {
   const w = arenaCanvas.width; const h = arenaCanvas.height;
   const minSpeed = Math.max(w, h) * 0.40;
   const maxSpeed = Math.max(w, h) * 1.15;
+
+  ball.prevX = ball.x;
+  ball.prevY = ball.y;
 
   let angDiff = ball.stickAngle - ball.prevStickAngle;
   while (angDiff > Math.PI) angDiff -= Math.PI * 2;
@@ -327,10 +349,10 @@ function updateBallPhysics(ball, dt) {
     ball.vx = Math.cos(ang) * minSpeed; ball.vy = Math.sin(ang) * minSpeed;
   }
 
-  if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); spawnSparks(ball.x - ball.r, ball.y, '#747d8c', 5); }
-  else if (ball.x + ball.r > w) { ball.x = w - ball.r; ball.vx = -Math.abs(ball.vx); spawnSparks(ball.x + ball.r, ball.y, '#747d8c', 5); }
-  if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); spawnSparks(ball.x, ball.y - ball.r, '#747d8c', 5); }
-  else if (ball.y + ball.r > h) { ball.y = h - ball.r; ball.vy = -Math.abs(ball.vy); spawnSparks(ball.x, ball.y + ball.r, '#747d8c', 5); }
+  if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); spawnSparks(ball.x - ball.r, ball.y, '#747d8c', 4); }
+  else if (ball.x + ball.r > w) { ball.x = w - ball.r; ball.vx = -Math.abs(ball.vx); spawnSparks(ball.x + ball.r, ball.y, '#747d8c', 4); }
+  if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); spawnSparks(ball.x, ball.y - ball.r, '#747d8c', 4); }
+  else if (ball.y + ball.r > h) { ball.y = h - ball.r; ball.vy = -Math.abs(ball.vy); spawnSparks(ball.x, ball.y + ball.r, '#747d8c', 4); }
 
   if (ball.dashCooldown > 0) ball.dashCooldown = Math.max(0, ball.dashCooldown - dt);
   if (ball.dashBoostTimer > 0) ball.dashBoostTimer = Math.max(0, ball.dashBoostTimer - dt);
@@ -351,7 +373,7 @@ function resolveBallToBallCollision() {
       const impulse = -(1 + 1.15) * velAlongNormal * 0.5;
       player.vx -= impulse * nx; player.vy -= impulse * ny;
       if (mpState.gameMode === 'ai') { rival.vx += impulse * nx; rival.vy += impulse * ny; }
-      spawnSparks((player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5, '#ffffff', 12);
+      spawnSparks((player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5, '#ffffff', 8);
     }
   }
 }
@@ -359,7 +381,7 @@ function resolveBallToBallCollision() {
 function resolveStickToStickCollision() {
   if (mpState.rivalLeftMatch || weaponClashCooldown > 0) return;
   const res = segmentToSegmentCollision(getStickSegment(player), getStickSegment(rival));
-  if (res.dist <= (player.stickWidth + rival.stickWidth) * 0.58) {
+  if (res.dist <= (player.stickWidth + rival.stickWidth) * 0.62) {
     weaponClashCooldown = 0.24;
     const pPower = Math.hypot(player.vx, player.vy) + player.angularVel * 90 + (player.dashBoostTimer > 0 ? 320 : 0);
     const rPower = Math.hypot(rival.vx, rival.vy) + rival.angularVel * 90 + (rival.dashBoostTimer > 0 ? 320 : 0);
@@ -387,7 +409,7 @@ function resolveStickToStickCollision() {
 
     const heavy = (pPower + rPower) > Math.max(arenaCanvas.width, arenaCanvas.height) * 1.45;
     screenShake = heavy ? 10 : 6;
-    spawnSparks(res.x, res.y, heavy ? '#ffdd59' : '#00d2d3', heavy ? 28 : 18);
+    spawnSparks(res.x, res.y, heavy ? '#ffdd59' : '#00d2d3', heavy ? 14 : 9);
     spawnFloatingText(res.x, res.y - 12, heavy ? '⚡ CHOQUE PODEROSO!' : '⚔️ CLANK!', heavy ? '#ffdd59' : '#00d2d3', heavy);
   }
 }
@@ -395,8 +417,12 @@ function resolveStickToStickCollision() {
 function checkStickHit(attacker, defender) {
   if (mpState.rivalLeftMatch || defender.invuln > 0 || defender.hp <= 0) return;
   const seg = getStickSegment(attacker);
-  const hit = closestPointOnSegment(defender.x, defender.y, seg.x1, seg.y1, seg.x2, seg.y2);
-  if (hit.dist < defender.r + attacker.stickWidth * 0.5) {
+  const segPrev = getStickSegment(attacker, attacker.prevStickAngle, { x: attacker.prevX ?? attacker.x, y: attacker.prevY ?? attacker.y });
+  const hitCurr = closestPointOnSegment(defender.x, defender.y, seg.x1, seg.y1, seg.x2, seg.y2);
+  const hitPrev = closestPointOnSegment(defender.x, defender.y, segPrev.x1, segPrev.y1, segPrev.x2, segPrev.y2);
+  const hit = hitPrev.dist < hitCurr.dist ? hitPrev : hitCurr;
+
+  if (hit.dist < defender.r + attacker.stickWidth * 0.56) {
     const speedFactor = Math.hypot(attacker.vx, attacker.vy) / Math.max(arenaCanvas.width, arenaCanvas.height);
     const spinBonus = Math.min(4.5, attacker.angularVel * 0.35);
     let rawDamage = 8.5 + (speedFactor * 6.5) + spinBonus + (Math.random() * 2.4);
@@ -407,10 +433,12 @@ function checkStickHit(attacker, defender) {
     const knockAngle = Math.atan2(defender.y - attacker.y, defender.x - attacker.x);
 
     if (mpState.gameMode === 'mp' && attacker === player && defender === rival && mpState.conn && mpState.conn.open) {
-      mpState.conn.send({
-        type: 'hit_you', dmg: finalDmg, isCrit,
-        hitXRatio: hit.x / arenaCanvas.width, hitYRatio: hit.y / arenaCanvas.height, knockAngle
-      });
+      try {
+        mpState.conn.send({
+          type: 'hit_you', dmg: finalDmg, isCrit,
+          hitXRatio: hit.x / arenaCanvas.width, hitYRatio: hit.y / arenaCanvas.height, knockAngle
+        });
+      } catch (_) {}
     }
     applyDamageToBall(defender, finalDmg, isCrit, hit.x, hit.y, knockAngle, attacker === player);
   }
@@ -422,7 +450,7 @@ function drawEntity(ball, labelName) {
   actx.rotate(ball.stickAngle);
   const stickStart = ball.r * 0.7;
   const stickTotal = ball.r * 0.3 + ball.stickLen;
-  if (ball.dashBoostTimer > 0) { actx.shadowColor = '#ffdd59'; actx.shadowBlur = 14; }
+  if (ball.dashBoostTimer > 0) { actx.shadowColor = '#ffdd59'; actx.shadowBlur = 12; }
   actx.fillStyle = '#8e5a2b'; actx.strokeStyle = '#3d230d'; actx.lineWidth = 2.5;
   actx.beginPath(); actx.roundRect(stickStart, -ball.stickWidth / 2, stickTotal, ball.stickWidth, 5); actx.fill(); actx.stroke();
   actx.fillStyle = ball.dashBoostTimer > 0 ? '#ffdd59' : '#dfe4ea';
@@ -508,13 +536,15 @@ function battleLoop(now) {
     updateBallPhysics(player, dt);
     updateRemoteRivalSmooth(dt);
     netSyncTimer += dt;
-    if (netSyncTimer >= 0.03 && mpState.conn && mpState.conn.open && !mpState.rivalLeftMatch) {
+    if (netSyncTimer >= 0.09 && mpState.conn && mpState.conn.open && !mpState.rivalLeftMatch) {
       netSyncTimer = 0;
       const w = arenaCanvas.width || 1; const h = arenaCanvas.height || 1;
-      mpState.conn.send({
-        type: 'state', nx: player.x / w, ny: player.y / h, nvx: player.vx / w, nvy: player.vy / h,
-        stickAngle: player.stickAngle, dashBoostTimer: player.dashBoostTimer, hp: player.hp
-      });
+      try {
+        mpState.conn.send({
+          type: 'state', nx: player.x / w, ny: player.y / h, nvx: player.vx / w, nvy: player.vy / h,
+          stickAngle: player.stickAngle, dashBoostTimer: player.dashBoostTimer, hp: player.hp
+        });
+      } catch (_) {}
     }
   }
 
@@ -593,7 +623,7 @@ export function initBattle() {
       rival.targetX = rival.x + rival.vx * 0.14;
       rival.targetY = rival.y + rival.vy * 0.14;
       rival.dashBoostTimer = 0.55;
-      spawnSparks(rival.x, rival.y, rival.color, 16);
+      spawnSparks(rival.x, rival.y, rival.color, 10);
     },
     onRemoteHitYou: (data) => {
       if (!player || player.invuln > 0 || !battleRunning || mpState.rivalLeftMatch) return;
@@ -642,7 +672,9 @@ export function initBattle() {
         if (dist > 18 && player.dashCooldown <= 0) {
           const angle = Math.atan2(swipeCurrent.y - swipeStart.y, swipeCurrent.x - swipeStart.x);
           triggerDash(player, angle);
-          if (mpState.gameMode === 'mp' && mpState.conn && mpState.conn.open) mpState.conn.send({ type: 'dash', angle });
+          if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
+            try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
+          }
         }
         swipeTouchId = null;
       } else if (t.identifier === joyTouchId) {
@@ -667,7 +699,9 @@ export function initBattle() {
     if (!mpState.pcControlsEnabled && player.dashCooldown <= 0) {
       const angle = Math.atan2(mouseAimPos.y - player.y, mouseAimPos.x - player.x);
       triggerDash(player, angle);
-      if (mpState.gameMode === 'mp' && mpState.conn && mpState.conn.open) mpState.conn.send({ type: 'dash', angle });
+      if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
+        try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
+      }
     }
   });
 
@@ -683,7 +717,7 @@ export function initBattle() {
     if (mpState.gameMode === 'ai') { startBattle('ai'); return; }
     if (mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open || mpState.myRematchVoted) return;
     mpState.myRematchVoted = true;
-    mpState.conn.send({ type: 'rematch_vote' });
+    try { mpState.conn.send({ type: 'rematch_vote' }); } catch (_) {}
     if (mpState.rivalRematchVoted) startBattle('mp');
     else updateRematchUI();
   };
