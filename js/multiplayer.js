@@ -4,8 +4,7 @@ import { drawCanvas, saveCurrentSlot } from './editor.js';
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 const PUBLIC_WAVE_SLOTS = ['WAV1', 'WAV2', 'WAV3', 'WAV4'];
-const PEER_SILENCE_TIMEOUT_MS = 3200;
-const HEARTBEAT_INTERVAL_MS = 950;
+const HEARTBEAT_INTERVAL_MS = 1800;
 
 const ICE_CONFIG = {
   iceServers: [
@@ -51,7 +50,6 @@ export const mpState = {
 let matchRetryTimer = null;
 let helloRetryTimer = null;
 let heartbeatTimer = null;
-let watchdogTimer = null;
 let activeQueueRoomCode = null;
 let mpPanelOpen = false;
 let createPickerOpen = false;
@@ -112,7 +110,6 @@ function clearTimers() {
   if (matchRetryTimer) { clearTimeout(matchRetryTimer); matchRetryTimer = null; }
   if (helloRetryTimer) { clearTimeout(helloRetryTimer); helloRetryTimer = null; }
   if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
-  if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
 }
 
 async function releaseQueueEntry(codeToRemove = activeQueueRoomCode) {
@@ -225,12 +222,13 @@ function handlePeerDisconnect() {
     return;
   }
 
+  // En PvP: nunca borramos la partida ni hacemos desaparecer al jugador activo
   battleCallbacks.onRivalLeft();
   battleCallbacks.updateRematchUI();
 }
 
-function startConnectionWatchdogs() {
-  clearTimers();
+function startHeartbeat() {
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
   mpState.lastRemotePacketAt = Date.now();
 
   heartbeatTimer = setInterval(() => {
@@ -238,17 +236,6 @@ function startConnectionWatchdogs() {
     if (document.hidden) return;
     try { mpState.conn.send({ type: 'ping', t: Date.now() }); } catch (_) {}
   }, HEARTBEAT_INTERVAL_MS);
-
-  watchdogTimer = setInterval(() => {
-    if (mpState.rivalLeftMatch) return;
-    const isOnlineMode = mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop';
-    if (!isOnlineMode) return;
-    const connDead = !mpState.conn || !mpState.conn.open;
-    const silentTooLong = (Date.now() - mpState.lastRemotePacketAt) > PEER_SILENCE_TIMEOUT_MS;
-    if (connDead || silentTooLong) {
-      handlePeerDisconnect();
-    }
-  }, 600);
 }
 
 function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
@@ -272,7 +259,7 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
 
   mpState.conn.on('open', () => {
     releaseQueueEntry();
-    startConnectionWatchdogs();
+    startHeartbeat();
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
     sendHello(true);
     helloRetryTimer = setTimeout(() => sendHello(true), 800);
