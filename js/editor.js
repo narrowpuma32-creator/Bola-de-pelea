@@ -267,3 +267,45 @@ export function initEditor() {
   updateColorFromHSV();
   initSlotsForCurrentContext();
 }
+
+export function drawPlayerWeapon(targetCtx, entity, {
+  isEnemy = false,
+  showGuard = false,
+  glowOnDash = false,
+  shadowBlur = 14
+} = {}) {
+  const r = entity.r || 16;
+  const startR = r * 0.7;
+  const len = entity.stickLen ?? (r * 2.35);
+  const width = entity.stickWidth ?? Math.max(9, r * 0.3);
+  const endR = startR + len;
+
+  targetCtx.save();
+  targetCtx.translate(entity.x, entity.y);
+  targetCtx.rotate(entity.stickAngle || 0);
+
+  if (glowOnDash && entity.dashBoostTimer > 0) {
+    targetCtx.shadowColor = '#ffdd59';
+    targetCtx.shadowBlur = shadowBlur;
+  }
+
+  targetCtx.fillStyle = isEnemy ? '#6d4c41' : '#8e5a2b';
+  targetCtx.strokeStyle = isEnemy ? '#261612' : '#3d230d';
+  targetCtx.lineWidth = 2.5;
+  targetCtx.beginPath();
+  targetCtx.roundRect(startR, -width / 2, len, width, 5);
+  targetCtx.fill();
+  targetCtx.stroke();
+
+  if (showGuard && !isEnemy) {
+    targetCtx.fillStyle = '#ffdd59';
+    targetCtx.fillRect(startR + 6, -width * 0.65, 5, width * 1.3);
+  }
+
+  targetCtx.fillStyle = isEnemy
+    ? '#ff6b81'
+    : (entity.dashBoostTimer > 0 ? '#ffdd59' : '#dfe4ea');
+  targetCtx.fillRect(endR - 12, -width / 2, 12, width);
+
+  targetCtx.restore();
+}

@@ -1,5 +1,5 @@
 import { sessionState } from './firebase.js';
-import { drawCanvas, saveCurrentSlot } from './editor.js';
+import { drawCanvas, drawPlayerWeapon, saveCurrentSlot } from './editor.js';
 import { mpState, openModeMenu, registerWaveHooks } from './multiplayer.js';
 import { TOTAL_WAVES, buildWavePlan } from './waves-data.js';
 
@@ -221,7 +221,7 @@ function getSwordSegment(entity, angleOverride = null, posOverride = null, pad =
   const by = posOverride ? posOverride.y : entity.y;
   const startR = entity.r * 0.7;
   const len = (entity.stickLen || entity.r * 2.2) + pad;
-  const width = entity.stickWidth || Math.max(10, entity.r * 0.32);
+  const width = entity.stickWidth || Math.max(9, entity.r * 0.3);
   const endR = startR + len;
   return {
     startR,
@@ -309,7 +309,7 @@ function spawnEnemyInstance(def, customPos = null) {
     prevStickAngle: toCenter,
     angularVel: 0,
     stickLen: r * (def.isBoss ? 2.35 : 2.15),
-    stickWidth: Math.max(10, r * (def.isBoss ? 0.34 : 0.32)),
+    stickWidth: Math.max(9, r * (def.isBoss ? 0.32 : 0.3)),
     skillTimer: (def.trapCooldown || 2.4) + Math.random() * 0.8,
     swordHitCooldown: 0,
     swordClashCooldown: 0,
@@ -537,7 +537,7 @@ export function startWaveMode(coop = false) {
     x: startX1, y: startY1, prevX: startX1, prevY: startY1, tx: startX1, ty: startY1,
     vx: Math.cos(ang1) * spd, vy: Math.sin(ang1) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: 0, prevStickAngle: 0, angularVel: 0,
-    stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
+    stickLen: r * 2.35, stickWidth: Math.max(9, r * 0.3), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p1Img, color: '#2ed573'
   };
 
@@ -545,7 +545,7 @@ export function startWaveMode(coop = false) {
     x: startX2, y: startY2, prevX: startX2, prevY: startY2, tx: startX2, ty: startY2,
     vx: Math.cos(ang2) * spd, vy: Math.sin(ang2) * spd,
     baseSpeed: spd, r, hp: 135, maxHp: 135, stickAngle: Math.PI, prevStickAngle: Math.PI, angularVel: 0,
-    stickLen: r * 2.35, stickWidth: Math.max(10, r * 0.34), dashCooldown: 0, dashBoostTimer: 0,
+    stickLen: r * 2.35, stickWidth: Math.max(9, r * 0.3), dashCooldown: 0, dashBoostTimer: 0,
     invuln: 0, rootTimer: 0, img: p2Img, color: '#1e90ff'
   };
 
@@ -986,27 +986,12 @@ function drawWeaponHitbox(entity, strokeColor = '#ff4757') {
 }
 
 function drawSwordVisual(ball, isEnemy = false) {
-  const seg = getSwordSegment(ball);
-  wctx.save();
-  wctx.translate(ball.x, ball.y);
-  wctx.rotate(ball.stickAngle);
-
-  wctx.fillStyle = isEnemy ? '#6d4c41' : '#8e5a2b';
-  wctx.strokeStyle = isEnemy ? '#261612' : '#3d230d';
-  wctx.lineWidth = 2.5;
-  wctx.beginPath();
-  wctx.roundRect(seg.startR, -seg.width / 2, seg.len, seg.width, 5);
-  wctx.fill();
-  wctx.stroke();
-
-  if (!isEnemy) {
-    wctx.fillStyle = '#ffdd59';
-    wctx.fillRect(seg.startR + 6, -seg.width * 0.65, 5, seg.width * 1.3);
-  }
-
-  wctx.fillStyle = isEnemy ? '#ff6b81' : (ball.dashBoostTimer > 0 ? '#ffdd59' : '#dfe4ea');
-  wctx.fillRect(seg.endR - 11, -seg.width / 2, 11, seg.width);
-  wctx.restore();
+  drawPlayerWeapon(wctx, ball, {
+    isEnemy,
+    showGuard: !isEnemy,
+    glowOnDash: !isEnemy,
+    shadowBlur: 12
+  });
 
   if (showHitboxes) {
     drawWeaponHitbox(ball, isEnemy ? '#ff4757' : '#2ed573');

@@ -1,5 +1,5 @@
 import { sessionState } from './firebase.js';
-import { drawCanvas, saveCurrentSlot } from './editor.js';
+import { drawCanvas, drawPlayerWeapon, saveCurrentSlot } from './editor.js';
 import { mpState, openModeMenu, registerBattleHooks } from './multiplayer.js';
 
 const editorScreen = document.getElementById('editor-screen');
@@ -463,17 +463,12 @@ function checkStickHit(attacker, defender) {
 }
 
 function drawEntity(ball, labelName, disconnectedTag = false) {
-  actx.save();
-  actx.translate(ball.x, ball.y);
-  actx.rotate(ball.stickAngle);
-  const stickStart = ball.r * 0.7;
-  const stickTotal = ball.r * 0.3 + ball.stickLen;
-  if (ball.dashBoostTimer > 0) { actx.shadowColor = '#ffdd59'; actx.shadowBlur = 14; }
-  actx.fillStyle = '#8e5a2b'; actx.strokeStyle = '#3d230d'; actx.lineWidth = 2.5;
-  actx.beginPath(); actx.roundRect(stickStart, -ball.stickWidth / 2, stickTotal, ball.stickWidth, 5); actx.fill(); actx.stroke();
-  actx.fillStyle = ball.dashBoostTimer > 0 ? '#ffdd59' : '#dfe4ea';
-  actx.fillRect(stickStart + stickTotal - 12, -ball.stickWidth / 2, 12, ball.stickWidth);
-  actx.restore();
+  drawPlayerWeapon(actx, ball, {
+    isEnemy: false,
+    showGuard: true,
+    glowOnDash: true,
+    shadowBlur: 14
+  });
 
   actx.save();
   if (disconnectedTag) actx.globalAlpha = 0.65;
@@ -525,8 +520,7 @@ function drawArenaUI() {
     actx.fillStyle = 'rgba(255, 255, 255, 0.08)'; actx.fill();
     actx.strokeStyle = 'rgba(255, 255, 255, 0.28)'; actx.lineWidth = 2; actx.stroke();
     actx.beginPath(); actx.arc(jKnobX, jKnobY, 20, 0, Math.PI * 2);
-    actx.fillStyle = joyActive ? 'rgba(46, 213, 115, 0.8)' : 'rgba(255, 255, 255, 0.35)'; actx.fill();
-    actx.restore();
+    actx.fillStyle = joyActive ? 'rgba(46, 213, 115, 0.8)' : 'rgba(255, 255, 255, 0.35)'; actx.fill(); actx.restore();
   }
 }
 
