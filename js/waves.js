@@ -5,6 +5,7 @@ import { TOTAL_WAVES, buildWavePlan } from './waves-data.js';
 
 const MAX_ACTIVE_HEAL_ORBS = 3;
 const MAX_TOTAL_HEALS_PER_WAVE = 5;
+const LAG_HITBOX_PAD = 5;
 
 const waveScreen = document.getElementById('wave-screen');
 const waveCanvas = document.getElementById('wave-canvas');
@@ -20,6 +21,10 @@ const waveMenuBtn = document.getElementById('wave-menu-btn');
 const p1Img = new Image();
 const p2Img = new Image();
 let remoteSkinLoaded = false;
+
+let bgCacheCanvas = null;
+let bgCacheW = 0;
+let bgCacheH = 0;
 
 let waveRunning = false;
 let animId = null;
@@ -38,6 +43,7 @@ let floatingTexts = [];
 let bannerTimer = 0;
 let screenShake = 0;
 let waveSyncTimer = 0;
+let p2PacketAge = 0;
 let lastHudHp1 = -1;
 let lastHudHp2 = -1;
 let lastHudWave = -1;
@@ -61,6 +67,26 @@ const JOY_MAX_RADIUS = 55;
 
 function lerpVal(a, b, t) {
   return a + (b - a) * t;
+}
+
+function ensureBgCache() {
+  const w = waveCanvas.width;
+  const h = waveCanvas.height;
+  if (bgCacheCanvas && bgCacheW === w && bgCacheH === h) return;
+  bgCacheW = w;
+  bgCacheH = h;
+  bgCacheCanvas = document.createElement('canvas');
+  bgCacheCanvas.width = Math.max(1, w);
+  bgCacheCanvas.height = Math.max(1, h);
+  const bctx = bgCacheCanvas.getContext('2d');
+  bctx.fillStyle = '#0e0e16';
+  bctx.fillRect(0, 0, w, h);
+  bctx.strokeStyle = '#171724';
+  bctx.lineWidth = 1;
+  bctx.beginPath();
+  for (let x = 0; x < w; x += 52) { bctx.moveTo(x, 0); bctx.lineTo(x, h); }
+  for (let y = 0; y < h; y += 52) { bctx.moveTo(0, y); bctx.lineTo(w, y); }
+  bctx.stroke();
 }
 
 function sendWaveFx(kind, x, y, text, color, big = false, shake = 0) {
@@ -189,12 +215,12 @@ function aimP1ToMouse() {
   if (Math.hypot(dx, dy) > 2) p1.stickAngle = Math.atan2(dy, dx);
 }
 
-function getSwordSegment(entity, angleOverride = null, posOverride = null) {
+function getSwordSegment(entity, angleOverride = null, posOverride = null, pad = 0) {
   const ang = angleOverride !== null ? angleOverride : entity.stickAngle;
   const bx = posOverride ? posOverride.x : entity.x;
   const by = posOverride ? posOverride.y : entity.y;
   const startR = entity.r * 0.7;
-  const len = entity.stickLen || entity.r * 2.2;
+  const len = (entity.stickLen || entity.r * 2.2) + pad;
   const width = entity.stickWidth || Math.max(10, entity.r * 0.32);
   const endR = startR + len;
   return {
@@ -206,7 +232,7 @@ function getSwordSegment(entity, angleOverride = null, posOverride = null) {
     y1: by + Math.sin(ang) * startR,
     x2: bx + Math.cos(ang) * endR,
     y2: by + Math.sin(ang) * endR,
-    radius: width * 0.68
+    radius: width * 0.68 + pad * 0.5
   };
 }
 
@@ -399,6 +425,8 @@ function applyRemoteWaveSnapshot(data) {
     const allyY = Math.max(r, Math.min(h - r, data.hostState.ny * h));
     p2.tx = allyX;
     p2.ty = allyY;
+    p2.vx = (data.hostState.nvx || 0) * w;
+    p2.vy = (data.hostState.nvy || 0) * h;
     p2.prevStickAngle = p2.stickAngle;
     p2.stickAngle = data.hostState.stickAngle;
     if (typeof data.hostState.hp === 'number') p2.hp = data.hostState.hp;
@@ -463,6 +491,7 @@ export function startWaveMode(coop = false) {
   mpState.myRematchVoted = false;
   mpState.rivalRematchVoted = false;
   mpState.rivalLeftMatch = false;
+  p2PacketAge = 0;
   lastHudHp1 = -1;
   lastHudHp2 = -1;
   lastHudWave = -1;
@@ -491,6 +520,7 @@ export function startWaveMode(coop = false) {
 
   waveCanvas.width = waveScreen.clientWidth || window.innerWidth;
   waveCanvas.height = waveScreen.clientHeight || window.innerHeight;
+  ensureBgCache();
   const w = waveCanvas.width;
   const h = waveCanvas.height;
   const r = Math.min(w, h) * 0.085;
@@ -748,11 +778,12 @@ function stepBounceEntity(ent, dt, minRatio = 0.34) {
   if (ent.invuln !== undefined && ent.invuln > 0) ent.invuln = Math.max(0, ent.invuln - dt);
 }
 
-function resolveSwordCombat(playerUnit, en) {
+function resolveSwordCombat(playerUnit, en, isRemotePlayer = false) {
   if (!playerUnit || playerUnit.hp <= 0 || !en || en.hp <= 0) return;
 
-  const pSword = getSwordSegment(playerUnit);
-  const pSwordPrev = getSwordSegment(playerUnit, playerUnit.prevStickAngle, { x: playerUnit.prevX ?? playerUnit.x, y: playerUnit.prevY ?? playerUnit.y });
+  const pad = isRemotePlayer ? LAG_HITBOX_PAD : 0;
+  const pSword = getSwordSegment(playerUnit, null, null, pad);
+  const pSwordPrev = getSwordSegment(playerUnit, playerUnit.prevStickAngle, { x: playerUnit.prevX ?? playerUnit.x, y: playerUnit.prevY ?? playerUnit.y }, pad);
   const eHasSword = enemyHasSword(en);
   const eSword = eHasSword ? getSwordSegment(en) : null;
 
@@ -769,7 +800,7 @@ function resolveSwordCombat(playerUnit, en) {
 
   if (en.invuln <= 0) {
     const hitBody = distPointToSweptSegment(en.x, en.y, pSword, pSwordPrev);
-    if (hitBody.dist <= en.r + pSword.radius) {
+    if (hitBody.dist <= en.r + pSword.radius + pad) {
       const isCrit = playerUnit.dashBoostTimer > 0 || hitBody.t > 0.75 || Math.random() < 0.22;
       const dmg = Math.round((12 + Math.random() * 4) * (isCrit ? 1.7 : 1) * 10) / 10;
       const ka = Math.atan2(en.y - playerUnit.y, en.x - playerUnit.x);
@@ -780,7 +811,7 @@ function resolveSwordCombat(playerUnit, en) {
   }
 
   if (enemies.includes(en) && playerUnit.invuln <= 0) {
-    if ((en.touchDmg || 0) > 0 && Math.hypot(playerUnit.x - en.x, playerUnit.y - en.y) <= playerUnit.r + en.r) {
+    if ((en.touchDmg || 0) > 0 && Math.hypot(playerUnit.x - en.x, playerUnit.y - en.y) <= playerUnit.r + en.r + pad) {
       const ka = Math.atan2(playerUnit.y - en.y, playerUnit.x - en.x);
       playerUnit.vx = Math.cos(ka) * (playerUnit.baseSpeed || 160) * 1.3;
       playerUnit.vy = Math.sin(ka) * (playerUnit.baseSpeed || 160) * 1.3;
@@ -790,7 +821,7 @@ function resolveSwordCombat(playerUnit, en) {
 
     if (eSword && (en.swordDmg || 0) > 0 && (en.swordHitCooldown || 0) <= 0) {
       const hitPlayer = distToSeg(playerUnit.x, playerUnit.y, eSword.x1, eSword.y1, eSword.x2, eSword.y2);
-      if (hitPlayer.dist <= playerUnit.r + eSword.radius) {
+      if (hitPlayer.dist <= playerUnit.r + eSword.radius + pad) {
         en.swordHitCooldown = 0.55;
         damagePlayerUnit(playerUnit, en.swordDmg, '⚔️');
       }
@@ -798,12 +829,13 @@ function resolveSwordCombat(playerUnit, en) {
   }
 }
 
-function checkPlayerWeaponDestroysProjectile(attacker, pr) {
+function checkPlayerWeaponDestroysProjectile(attacker, pr, isRemotePlayer = false) {
   if (attacker.hp <= 0) return false;
-  const sword = getSwordSegment(attacker);
-  const swordPrev = getSwordSegment(attacker, attacker.prevStickAngle, { x: attacker.prevX ?? attacker.x, y: attacker.prevY ?? attacker.y });
+  const pad = isRemotePlayer ? LAG_HITBOX_PAD : 0;
+  const sword = getSwordSegment(attacker, null, null, pad);
+  const swordPrev = getSwordSegment(attacker, attacker.prevStickAngle, { x: attacker.prevX ?? attacker.x, y: attacker.prevY ?? attacker.y }, pad);
   const hit = distPointToSweptSegment(pr.x, pr.y, sword, swordPrev);
-  if (hit.dist <= pr.r + sword.radius + 3) {
+  if (hit.dist <= pr.r + sword.radius + 3 + pad) {
     addSparks(pr.x, pr.y, pr.color || '#ffdd59', 7);
     addFloat(pr.x, pr.y - 8, '⚔️ BLOQUEADO', '#ffdd59', false);
     sendWaveFx('block', pr.x, pr.y - 8, '⚔️ BLOQUEADO', '#ffdd59', false, 0);
@@ -1203,10 +1235,13 @@ function waveLoop(now) {
       p2.prevX = p2.x;
       p2.prevY = p2.y;
       p2.prevStickAngle = p2.stickAngle;
-      if (typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-        p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 16));
-        p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 16));
-      }
+      p2PacketAge += dt;
+      const ext = Math.min(0.11, p2PacketAge);
+      const predX = Math.max(p2.r, Math.min(waveCanvas.width - p2.r, (p2.tx ?? p2.x) + (p2.vx || 0) * ext));
+      const predY = Math.max(p2.r, Math.min(waveCanvas.height - p2.r, (p2.ty ?? p2.y) + (p2.vy || 0) * ext));
+      const smooth = 1 - Math.exp(-18 * dt);
+      p2.x = lerpVal(p2.x, predX, smooth);
+      p2.y = lerpVal(p2.y, predY, smooth);
       if (p2.invuln > 0) p2.invuln = Math.max(0, p2.invuln - dt);
       if (p2.dashBoostTimer > 0) p2.dashBoostTimer = Math.max(0, p2.dashBoostTimer - dt);
     }
@@ -1218,8 +1253,9 @@ function waveLoop(now) {
       let picked = false;
       const healers = [p1];
       if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch) healers.push(p2);
-      healers.forEach(u => {
-        if (!picked && u.hp > 0 && Math.hypot(u.x - ho.x, u.y - ho.y) <= u.r + ho.r) {
+      healers.forEach((u, idx) => {
+        const pad = idx === 1 ? LAG_HITBOX_PAD : 0;
+        if (!picked && u.hp > 0 && Math.hypot(u.x - ho.x, u.y - ho.y) <= u.r + ho.r + pad) {
           if (healPlayerUnit(u, ho.heal || 15)) picked = true;
         }
       });
@@ -1236,11 +1272,11 @@ function waveLoop(now) {
       }
       if (p1.hp > 0) {
         resolveBallToBallCollision(p1, en, false);
-        resolveSwordCombat(p1, en);
+        resolveSwordCombat(p1, en, false);
       }
       if (enemies[i] && mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
         resolveBallToBallCollision(p2, enemies[i], false);
-        resolveSwordCombat(p2, enemies[i]);
+        resolveSwordCombat(p2, enemies[i], true);
       }
     }
 
@@ -1264,9 +1300,9 @@ function waveLoop(now) {
       pr.y += pr.vy * dt;
       pr.life -= dt;
 
-      let destroyed = checkPlayerWeaponDestroysProjectile(p1, pr);
+      let destroyed = checkPlayerWeaponDestroysProjectile(p1, pr, false);
       if (!destroyed && mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && p2.hp > 0) {
-        destroyed = checkPlayerWeaponDestroysProjectile(p2, pr);
+        destroyed = checkPlayerWeaponDestroysProjectile(p2, pr, true);
       }
 
       let hit = false;
@@ -1296,7 +1332,7 @@ function waveLoop(now) {
 
     if (mpState.gameMode === 'wave_coop' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
       waveSyncTimer += dt;
-      if (waveSyncTimer >= 0.09) {
+      if (waveSyncTimer >= 0.08) {
         waveSyncTimer = 0;
         try { mpState.conn.send(serializeWaveSnapshot()); } catch (_) {}
       }
@@ -1305,16 +1341,16 @@ function waveLoop(now) {
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
 
     if (p2.hp > 0 && typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-      p2.x = lerpVal(p2.x, p2.tx, Math.min(1, dt * 16));
-      p2.y = lerpVal(p2.y, p2.ty, Math.min(1, dt * 16));
+      p2.x = lerpVal(p2.x, p2.tx, 1 - Math.exp(-18 * dt));
+      p2.y = lerpVal(p2.y, p2.ty, 1 - Math.exp(-18 * dt));
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const en = enemies[i];
       en.animPhase = (en.animPhase || 0) + dt * 5;
       if (typeof en.tx === 'number' && typeof en.ty === 'number') {
-        en.x = lerpVal(en.x, en.tx, Math.min(1, dt * 17));
-        en.y = lerpVal(en.y, en.ty, Math.min(1, dt * 17));
+        en.x = lerpVal(en.x, en.tx, 1 - Math.exp(-19 * dt));
+        en.y = lerpVal(en.y, en.ty, 1 - Math.exp(-19 * dt));
       } else {
         en.x += (en.vx || 0) * dt;
         en.y += (en.vy || 0) * dt;
@@ -1332,7 +1368,7 @@ function waveLoop(now) {
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
 
     waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.09 && mpState.conn && mpState.conn.open) {
+    if (waveSyncTimer >= 0.08 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
@@ -1360,13 +1396,8 @@ function waveLoop(now) {
 
   wctx.save();
   if (screenShake > 0) wctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  wctx.fillStyle = '#0e0e16';
-  wctx.fillRect(-20, -20, waveCanvas.width + 40, waveCanvas.height + 40);
-
-  wctx.strokeStyle = '#171724';
-  wctx.lineWidth = 1;
-  for (let x = 0; x < waveCanvas.width; x += 52) { wctx.beginPath(); wctx.moveTo(x, 0); wctx.lineTo(x, waveCanvas.height); wctx.stroke(); }
-  for (let y = 0; y < waveCanvas.height; y += 52) { wctx.beginPath(); wctx.moveTo(0, y); wctx.lineTo(waveCanvas.width, y); wctx.stroke(); }
+  ensureBgCache();
+  wctx.drawImage(bgCacheCanvas, -20, -20, waveCanvas.width + 40, waveCanvas.height + 40);
 
   drawWaveControlsUI();
 
@@ -1447,6 +1478,7 @@ export function initWaves() {
       const w = waveCanvas.width || 1;
       const h = waveCanvas.height || 1;
       const r = p2.r || 16;
+      p2PacketAge = 0;
       p2.tx = Math.max(r, Math.min(w - r, data.nx * w));
       p2.ty = Math.max(r, Math.min(h - r, data.ny * h));
       p2.vx = (data.nvx || 0) * w;
@@ -1597,6 +1629,7 @@ export function initWaves() {
     if (waveRunning) {
       waveCanvas.width = waveScreen.clientWidth || window.innerWidth;
       waveCanvas.height = waveScreen.clientHeight || window.innerHeight;
+      ensureBgCache();
     }
   });
 }
