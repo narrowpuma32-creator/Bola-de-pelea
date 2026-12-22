@@ -270,9 +270,8 @@ export function initEditor() {
 
 export function drawPlayerWeapon(targetCtx, entity, {
   isEnemy = false,
-  showGuard = false,
-  glowOnDash = false,
-  shadowBlur = 14
+  glowOnDash = true,
+  shadowBlur = 12
 } = {}) {
   const r = entity.r || 16;
   const startR = r * 0.7;
@@ -289,6 +288,7 @@ export function drawPlayerWeapon(targetCtx, entity, {
     targetCtx.shadowBlur = shadowBlur;
   }
 
+  // Hoja / mango unificado
   targetCtx.fillStyle = isEnemy ? '#6d4c41' : '#8e5a2b';
   targetCtx.strokeStyle = isEnemy ? '#261612' : '#3d230d';
   targetCtx.lineWidth = 2.5;
@@ -297,11 +297,13 @@ export function drawPlayerWeapon(targetCtx, entity, {
   targetCtx.fill();
   targetCtx.stroke();
 
-  if (showGuard && !isEnemy) {
+  // Guardia idéntica para jugadores/aliados
+  if (!isEnemy) {
     targetCtx.fillStyle = '#ffdd59';
     targetCtx.fillRect(startR + 6, -width * 0.65, 5, width * 1.3);
   }
 
+  // Punta idéntica
   targetCtx.fillStyle = isEnemy
     ? '#ff6b81'
     : (entity.dashBoostTimer > 0 ? '#ffdd59' : '#dfe4ea');

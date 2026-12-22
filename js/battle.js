@@ -465,7 +465,6 @@ function checkStickHit(attacker, defender) {
 function drawEntity(ball, labelName, disconnectedTag = false) {
   drawPlayerWeapon(actx, ball, {
     isEnemy: false,
-    showGuard: true,
     glowOnDash: true,
     shadowBlur: 14
   });

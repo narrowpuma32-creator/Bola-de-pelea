@@ -988,7 +988,6 @@ function drawWeaponHitbox(entity, strokeColor = '#ff4757') {
 function drawSwordVisual(ball, isEnemy = false) {
   drawPlayerWeapon(wctx, ball, {
     isEnemy,
-    showGuard: !isEnemy,
     glowOnDash: !isEnemy,
     shadowBlur: 12
   });
