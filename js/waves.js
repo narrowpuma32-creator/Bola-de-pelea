@@ -46,6 +46,8 @@ let screenShake = 0;
 let waveSyncTimer = 0;
 let waveSyncSeq = 0;
 let lastWaveSyncSeq = 0;
+let lastRemoteSyncAt = 0;
+let lastSentP2InputAt = 0;
 let p2PacketAge = 0;
 let lastHudHp1 = -1;
 let lastHudHp2 = -1;
@@ -437,6 +439,8 @@ function applyRemoteWaveSnapshot(data) {
     lastWaveSyncSeq = data.seq;
   }
 
+  lastRemoteSyncAt = performance.now();
+
   const { width: w, height: h } = getWaveLogicalSize();
   currentWave = data.wave || currentWave;
 
@@ -470,7 +474,8 @@ function applyRemoteWaveSnapshot(data) {
       tx,
       ty,
       vx: (e.nvx || 0) * w,
-      vy: (e.nvy || 0) * h
+      vy: (e.nvy || 0) * h,
+      snapAge: 0
     };
   });
   projectiles = (data.projectiles || []).map(pr => ({
@@ -524,6 +529,8 @@ export function startWaveMode(coop = false) {
   mpState.rivalLeftMatch = false;
   waveSyncSeq = 0;
   lastWaveSyncSeq = 0;
+  lastRemoteSyncAt = performance.now();
+  lastSentP2InputAt = 0;
   p2PacketAge = 0;
   lastHudHp1 = -1;
   lastHudHp2 = -1;
@@ -1361,17 +1368,26 @@ function waveLoop(now) {
   } else {
     if (p1.hp > 0) stepBounceEntity(p1, dt, 0.34);
 
+    const snapAge = Math.min(0.12, (performance.now() - lastRemoteSyncAt) / 1000);
+    const smooth = 1 - Math.exp(-22 * dt);
+
     if (p2.hp > 0 && typeof p2.tx === 'number' && typeof p2.ty === 'number') {
-      p2.x = lerpVal(p2.x, p2.tx, 1 - Math.exp(-18 * dt));
-      p2.y = lerpVal(p2.y, p2.ty, 1 - Math.exp(-18 * dt));
+      const predX = Math.max(p2.r, Math.min(w - p2.r, p2.tx + (p2.vx || 0) * snapAge));
+      const predY = Math.max(p2.r, Math.min(h - p2.r, p2.ty + (p2.vy || 0) * snapAge));
+      p2.x = lerpVal(p2.x, predX, smooth);
+      p2.y = lerpVal(p2.y, predY, smooth);
     }
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const en = enemies[i];
       en.animPhase = (en.animPhase || 0) + dt * 5;
+      en.snapAge = Math.min(0.12, (en.snapAge || 0) + dt);
       if (typeof en.tx === 'number' && typeof en.ty === 'number') {
-        en.x = lerpVal(en.x, en.tx, 1 - Math.exp(-19 * dt));
-        en.y = lerpVal(en.y, en.ty, 1 - Math.exp(-19 * dt));
+        const er = en.r || 12;
+        const predX = Math.max(er, Math.min(w - er, en.tx + (en.vx || 0) * en.snapAge));
+        const predY = Math.max(er, Math.min(h - er, en.ty + (en.vy || 0) * en.snapAge));
+        en.x = lerpVal(en.x, predX, smooth);
+        en.y = lerpVal(en.y, predY, smooth);
       } else {
         en.x += (en.vx || 0) * dt;
         en.y += (en.vy || 0) * dt;
@@ -1388,9 +1404,9 @@ function waveLoop(now) {
 
     healOrbs.forEach(ho => { ho.pulse = (ho.pulse || 0) + dt * 5; });
 
-    waveSyncTimer += dt;
-    if (waveSyncTimer >= 0.08 && mpState.conn && mpState.conn.open) {
-      waveSyncTimer = 0;
+    const nowMs = performance.now();
+    if (nowMs - lastSentP2InputAt >= 100 && mpState.conn && mpState.conn.open) {
+      lastSentP2InputAt = nowMs;
       try {
         mpState.conn.send({
           type: 'wave_p2_input',
