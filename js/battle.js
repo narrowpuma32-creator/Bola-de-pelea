@@ -1,6 +1,6 @@
 import { sessionState } from './firebase.js';
 import { drawCanvas, drawPlayerWeapon, saveCurrentSlot } from './editor.js';
-import { mpState, openModeMenu, registerBattleHooks } from './multiplayer.js';
+import { mpState, openModeMenu, registerBattleHooks, safeSend } from './multiplayer.js';
 
 const editorScreen = document.getElementById('editor-screen');
 const battleScreen = document.getElementById('battle-screen');
@@ -22,6 +22,10 @@ let lastRemoteSeq = 0;
 let localSeq = 0;
 let remoteSnapshotAge = 0;
 
+let viewW = 1;
+let viewH = 1;
+let viewDpr = 1;
+
 let player = {};
 let rival = {};
 let particles = [];
@@ -37,6 +41,15 @@ let joyCenter = { x: 0, y: 0 };
 let joyPos = { x: 0, y: 0 };
 let joyActive = false;
 const JOY_MAX_RADIUS = 55;
+
+function resizeArenaCanvas() {
+  viewW = Math.max(1, battleScreen.clientWidth || window.innerWidth);
+  viewH = Math.max(1, battleScreen.clientHeight || window.innerHeight);
+  viewDpr = Math.min(1.5, window.devicePixelRatio || 1);
+  arenaCanvas.width = Math.round(viewW * viewDpr);
+  arenaCanvas.height = Math.round(viewH * viewDpr);
+  actx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
+}
 
 function createAiSkin() {
   const off = document.createElement('canvas');
@@ -124,7 +137,7 @@ function spawnSparks(x, y, color, count) {
 }
 
 function triggerDash(entity, angle) {
-  const dashSpeed = Math.max(arenaCanvas.width, arenaCanvas.height) * 1.1;
+  const dashSpeed = Math.max(viewW, viewH) * 1.1;
   entity.vx = Math.cos(angle) * dashSpeed;
   entity.vy = Math.sin(angle) * dashSpeed;
   entity.dashCooldown = 3.0;
@@ -144,30 +157,26 @@ function performPcSpaceDash() {
   if (hasMouseAim) aimPlayerTowardsMouse();
   const angle = player.stickAngle;
   triggerDash(player, angle);
-  if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
-    try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
-  }
+  if (mpState.gameMode === 'mp') safeSend({ type: 'dash', angle });
 }
 
 function sendPlayerState(forceKo = false) {
-  if (mpState.gameMode !== 'mp' || mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open) return;
-  const w = arenaCanvas.width || 1;
-  const h = arenaCanvas.height || 1;
+  if (mpState.gameMode !== 'mp') return;
+  const w = viewW || 1;
+  const h = viewH || 1;
   localSeq += 1;
-  try {
-    mpState.conn.send({
-      type: 'state',
-      seq: localSeq,
-      nx: player.x / w,
-      ny: player.y / h,
-      nvx: player.vx / w,
-      nvy: player.vy / h,
-      stickAngle: player.stickAngle,
-      dashBoostTimer: player.dashBoostTimer,
-      hp: player.hp
-    });
-    if (forceKo) mpState.conn.send({ type: 'ko_sync' });
-  } catch (_) {}
+  safeSend({
+    type: 'state',
+    seq: localSeq,
+    nx: player.x / w,
+    ny: player.y / h,
+    nvx: player.vx / w,
+    nvy: player.vy / h,
+    stickAngle: player.stickAngle,
+    dashBoostTimer: player.dashBoostTimer,
+    hp: player.hp
+  });
+  if (forceKo) safeSend({ type: 'ko_sync' });
 }
 
 export function startBattle(mode = mpState.gameMode) {
@@ -197,10 +206,9 @@ export function startBattle(mode = mpState.gameMode) {
   document.getElementById('gameover-overlay').style.display = 'none';
   updateRematchUI();
 
-  arenaCanvas.width = battleScreen.clientWidth || window.innerWidth;
-  arenaCanvas.height = battleScreen.clientHeight || window.innerHeight;
-  const w = arenaCanvas.width;
-  const h = arenaCanvas.height;
+  resizeArenaCanvas();
+  const w = viewW;
+  const h = viewH;
   const radius = Math.min(w, h) * 0.085;
   const stickLength = radius * 2.35;
   const baseSpeed = Math.max(w, h) * 0.42;
@@ -242,7 +250,7 @@ function applyDamageToBall(defender, finalDmg, isCrit, hitX, hitY, knockAngle, f
   defender.invuln = 0.42;
   screenShake = isCrit ? 13 : 6;
 
-  const knockForce = Math.max(arenaCanvas.width, arenaCanvas.height) * (isCrit ? 0.85 : 0.62);
+  const knockForce = Math.max(viewW, viewH) * (isCrit ? 0.85 : 0.62);
   defender.vx = Math.cos(knockAngle) * knockForce;
   defender.vy = Math.sin(knockAngle) * knockForce;
 
@@ -314,24 +322,24 @@ function updateAI(dt) {
 }
 
 function updateRemoteRivalSmooth(dt) {
-  const w = arenaCanvas.width; const h = arenaCanvas.height;
+  const w = viewW; const h = viewH;
   rival.prevX = rival.x;
   rival.prevY = rival.y;
   rival.prevStickAngle = rival.stickAngle;
 
   remoteSnapshotAge += dt;
-  const extrapScale = Math.min(0.12, remoteSnapshotAge);
+  const extrapScale = Math.min(0.11, remoteSnapshotAge);
   const predX = Math.max(rival.r, Math.min(w - rival.r, rival.targetX + rival.vx * extrapScale));
   const predY = Math.max(rival.r, Math.min(h - rival.r, rival.targetY + rival.vy * extrapScale));
 
-  const smooth = 1 - Math.exp(-16 * dt);
+  const smooth = 1 - Math.exp(-17 * dt);
   rival.x += (predX - rival.x) * smooth;
   rival.y += (predY - rival.y) * smooth;
 
   let angDiff = rival.targetAngle - rival.stickAngle;
   while (angDiff > Math.PI) angDiff -= Math.PI * 2;
   while (angDiff < -Math.PI) angDiff += Math.PI * 2;
-  rival.stickAngle += angDiff * (1 - Math.exp(-18 * dt));
+  rival.stickAngle += angDiff * (1 - Math.exp(-19 * dt));
 
   let stepDiff = rival.stickAngle - rival.prevStickAngle;
   while (stepDiff > Math.PI) stepDiff -= Math.PI * 2;
@@ -343,7 +351,7 @@ function updateRemoteRivalSmooth(dt) {
 }
 
 function updateBallPhysics(ball, dt) {
-  const w = arenaCanvas.width; const h = arenaCanvas.height;
+  const w = viewW; const h = viewH;
   const minSpeed = Math.max(w, h) * 0.40;
   const maxSpeed = Math.max(w, h) * 1.15;
 
@@ -398,15 +406,26 @@ function resolveBallToBallCollision() {
 
 function resolveStickToStickCollision() {
   if (mpState.rivalLeftMatch || weaponClashCooldown > 0) return;
-  const res = segmentToSegmentCollision(getStickSegment(player), getStickSegment(rival));
-  if (res.dist <= (player.stickWidth + rival.stickWidth) * 0.58) {
+  const pCurr = getStickSegment(player);
+  const pPrev = getStickSegment(player, player.prevStickAngle, { x: player.prevX ?? player.x, y: player.prevY ?? player.y });
+  const rCurr = getStickSegment(rival);
+  const rPrev = getStickSegment(rival, rival.prevStickAngle, { x: rival.prevX ?? rival.x, y: rival.prevY ?? rival.y });
+
+  let res = segmentToSegmentCollision(pCurr, rCurr);
+  const resSwept = segmentToSegmentCollision(
+    { x1: (pCurr.x1 + pPrev.x1) * 0.5, y1: (pCurr.y1 + pPrev.y1) * 0.5, x2: (pCurr.x2 + pPrev.x2) * 0.5, y2: (pCurr.y2 + pPrev.y2) * 0.5 },
+    { x1: (rCurr.x1 + rPrev.x1) * 0.5, y1: (rCurr.y1 + rPrev.y1) * 0.5, x2: (rCurr.x2 + rPrev.x2) * 0.5, y2: (rCurr.y2 + rPrev.y2) * 0.5 }
+  );
+  if (resSwept.dist < res.dist) res = resSwept;
+
+  if (res.dist <= (player.stickWidth + rival.stickWidth) * 0.62) {
     weaponClashCooldown = 0.24;
     const pPower = Math.hypot(player.vx, player.vy) + player.angularVel * 90 + (player.dashBoostTimer > 0 ? 320 : 0);
     const rPower = Math.hypot(rival.vx, rival.vy) + rival.angularVel * 90 + (rival.dashBoostTimer > 0 ? 320 : 0);
     const total = Math.max(1, pPower + rPower);
     const pShare = Math.max(0.32, Math.min(0.68, pPower / total));
     const rShare = 1 - pShare;
-    const baseForce = Math.max(arenaCanvas.width, arenaCanvas.height) * 0.64;
+    const baseForce = Math.max(viewW, viewH) * 0.64;
 
     let nx = rival.x - player.x; let ny = rival.y - player.y;
     const len = Math.hypot(nx, ny);
@@ -425,7 +444,7 @@ function resolveStickToStickCollision() {
       rival.prevStickAngle = rival.stickAngle;
     }
 
-    const heavy = (pPower + rPower) > Math.max(arenaCanvas.width, arenaCanvas.height) * 1.45;
+    const heavy = (pPower + rPower) > Math.max(viewW, viewH) * 1.45;
     screenShake = heavy ? 10 : 6;
     spawnSparks(res.x, res.y, heavy ? '#ffdd59' : '#00d2d3', heavy ? 28 : 18);
     spawnFloatingText(res.x, res.y - 12, heavy ? '⚡ CHOQUE PODEROSO!' : '⚔️ CLANK!', heavy ? '#ffdd59' : '#00d2d3', heavy);
@@ -436,12 +455,23 @@ function checkStickHit(attacker, defender) {
   if (mpState.rivalLeftMatch || defender.invuln > 0 || defender.hp <= 0) return;
   const seg = getStickSegment(attacker);
   const segPrev = getStickSegment(attacker, attacker.prevStickAngle, { x: attacker.prevX ?? attacker.x, y: attacker.prevY ?? attacker.y });
+  const segMid = {
+    x1: (seg.x1 + segPrev.x1) * 0.5,
+    y1: (seg.y1 + segPrev.y1) * 0.5,
+    x2: (seg.x2 + segPrev.x2) * 0.5,
+    y2: (seg.y2 + segPrev.y2) * 0.5
+  };
   const hitCurr = closestPointOnSegment(defender.x, defender.y, seg.x1, seg.y1, seg.x2, seg.y2);
+  const hitMid = closestPointOnSegment(defender.x, defender.y, segMid.x1, segMid.y1, segMid.x2, segMid.y2);
   const hitPrev = closestPointOnSegment(defender.x, defender.y, segPrev.x1, segPrev.y1, segPrev.x2, segPrev.y2);
-  const hit = hitPrev.dist < hitCurr.dist ? hitPrev : hitCurr;
 
-  if (hit.dist < defender.r + attacker.stickWidth * 0.5) {
-    const speedFactor = Math.hypot(attacker.vx, attacker.vy) / Math.max(arenaCanvas.width, arenaCanvas.height);
+  let hit = hitCurr;
+  if (hitMid.dist < hit.dist) hit = hitMid;
+  if (hitPrev.dist < hit.dist) hit = hitPrev;
+
+  const hitRadius = defender.r + attacker.stickWidth * 0.65;
+  if (hit.dist < hitRadius) {
+    const speedFactor = Math.hypot(attacker.vx, attacker.vy) / Math.max(viewW, viewH);
     const spinBonus = Math.min(4.5, attacker.angularVel * 0.35);
     let rawDamage = 8.5 + (speedFactor * 6.5) + spinBonus + (Math.random() * 2.4);
     let critChance = 0.18 + (hit.t > 0.72 ? 0.35 : 0) + (attacker.dashBoostTimer > 0 ? 0.45 : 0);
@@ -450,13 +480,11 @@ function checkStickHit(attacker, defender) {
     const finalDmg = Math.round(rawDamage * 10) / 10;
     const knockAngle = Math.atan2(defender.y - attacker.y, defender.x - attacker.x);
 
-    if (mpState.gameMode === 'mp' && attacker === player && defender === rival && mpState.conn && mpState.conn.open) {
-      try {
-        mpState.conn.send({
-          type: 'hit_you', dmg: finalDmg, isCrit,
-          hitXRatio: hit.x / arenaCanvas.width, hitYRatio: hit.y / arenaCanvas.height, knockAngle
-        });
-      } catch (_) {}
+    if (mpState.gameMode === 'mp' && attacker === player && defender === rival) {
+      safeSend({
+        type: 'hit_you', dmg: finalDmg, isCrit,
+        hitXRatio: hit.x / viewW, hitYRatio: hit.y / viewH, knockAngle
+      });
     }
     applyDamageToBall(defender, finalDmg, isCrit, hit.x, hit.y, knockAngle, attacker === player);
   }
@@ -488,7 +516,7 @@ function drawEntity(ball, labelName, disconnectedTag = false) {
 }
 
 function drawArenaUI() {
-  const w = arenaCanvas.width; const h = arenaCanvas.height;
+  const w = viewW; const h = viewH;
   actx.save(); actx.strokeStyle = 'rgba(255, 255, 255, 0.06)'; actx.setLineDash([8, 8]);
   actx.beginPath(); actx.moveTo(w * 0.5, 0); actx.lineTo(w * 0.5, h); actx.stroke(); actx.restore();
 
@@ -549,7 +577,7 @@ function battleLoop(now) {
     updateBallPhysics(player, dt);
     if (!mpState.rivalLeftMatch) updateRemoteRivalSmooth(dt);
     netSyncTimer += dt;
-    if (netSyncTimer >= 0.08 && mpState.conn && mpState.conn.open && !mpState.rivalLeftMatch) {
+    if (netSyncTimer >= 0.066 && !mpState.rivalLeftMatch) {
       netSyncTimer = 0;
       sendPlayerState(false);
     }
@@ -571,11 +599,11 @@ function battleLoop(now) {
 
   actx.save();
   if (screenShake > 0) actx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  actx.clearRect(-20, -20, arenaCanvas.width + 40, arenaCanvas.height + 40);
+  actx.clearRect(-20, -20, viewW + 40, viewH + 40);
 
   actx.strokeStyle = '#181824'; actx.lineWidth = 1;
-  for (let x = 0; x < arenaCanvas.width; x += 45) { actx.beginPath(); actx.moveTo(x, 0); actx.lineTo(x, arenaCanvas.height); actx.stroke(); }
-  for (let y = 0; y < arenaCanvas.height; y += 45) { actx.beginPath(); actx.moveTo(0, y); actx.lineTo(arenaCanvas.width, y); actx.stroke(); }
+  for (let x = 0; x < viewW; x += 45) { actx.beginPath(); actx.moveTo(x, 0); actx.lineTo(x, viewH); actx.stroke(); }
+  for (let y = 0; y < viewH; y += 45) { actx.beginPath(); actx.moveTo(0, y); actx.lineTo(viewW, y); actx.stroke(); }
 
   drawArenaUI();
   drawEntity(player, sessionState.playerNickname, false);
@@ -609,16 +637,16 @@ export function initBattle() {
       updateBattleHUD();
     },
     onRemoteState: (data) => {
-      if (!rival || mpState.rivalLeftMatch || !arenaCanvas.width || !arenaCanvas.height) return;
+      if (!rival || mpState.rivalLeftMatch) return;
       if (typeof data.seq === 'number') {
         if (data.seq <= lastRemoteSeq) return;
         lastRemoteSeq = data.seq;
       }
       remoteSnapshotAge = 0;
-      rival.targetX = data.nx * arenaCanvas.width;
-      rival.targetY = data.ny * arenaCanvas.height;
-      rival.vx = data.nvx * arenaCanvas.width;
-      rival.vy = data.nvy * arenaCanvas.height;
+      rival.targetX = data.nx * viewW;
+      rival.targetY = data.ny * viewH;
+      rival.vx = data.nvx * viewW;
+      rival.vy = data.nvy * viewH;
       rival.targetAngle = data.stickAngle;
       rival.dashBoostTimer = data.dashBoostTimer || 0;
       if (typeof data.hp === 'number') {
@@ -627,8 +655,8 @@ export function initBattle() {
       }
     },
     onRemoteDash: (data) => {
-      if (!rival || mpState.rivalLeftMatch || !arenaCanvas.width || !arenaCanvas.height) return;
-      const dashSpeed = Math.max(arenaCanvas.width, arenaCanvas.height) * 1.1;
+      if (!rival || mpState.rivalLeftMatch) return;
+      const dashSpeed = Math.max(viewW, viewH) * 1.1;
       rival.vx = Math.cos(data.angle) * dashSpeed;
       rival.vy = Math.sin(data.angle) * dashSpeed;
       rival.targetX = rival.x + rival.vx * 0.14;
@@ -638,7 +666,7 @@ export function initBattle() {
     },
     onRemoteHitYou: (data) => {
       if (!player || player.invuln > 0 || !battleRunning || mpState.rivalLeftMatch) return;
-      applyDamageToBall(player, data.dmg, data.isCrit, data.hitXRatio * arenaCanvas.width, data.hitYRatio * arenaCanvas.height, data.knockAngle, true);
+      applyDamageToBall(player, data.dmg, data.isCrit, data.hitXRatio * viewW, data.hitYRatio * viewH, data.knockAngle, true);
     },
     onRemoteKoSync: () => {
       if (battleRunning && !mpState.rivalLeftMatch) { rival.hp = 0; updateBattleHUD(); endBattle(true); }
@@ -648,7 +676,7 @@ export function initBattle() {
   arenaCanvas.addEventListener('touchstart', (e) => {
     if (!battleRunning) return;
     e.preventDefault();
-    const halfW = arenaCanvas.width * 0.5;
+    const halfW = viewW * 0.5;
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
       if (t.clientX < halfW && swipeTouchId === null) {
@@ -683,9 +711,7 @@ export function initBattle() {
         if (dist > 18 && player.dashCooldown <= 0) {
           const angle = Math.atan2(swipeCurrent.y - swipeStart.y, swipeCurrent.x - swipeStart.x);
           triggerDash(player, angle);
-          if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
-            try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
-          }
+          if (mpState.gameMode === 'mp') safeSend({ type: 'dash', angle });
         }
         swipeTouchId = null;
       } else if (t.identifier === joyTouchId) {
@@ -710,9 +736,7 @@ export function initBattle() {
     if (!mpState.pcControlsEnabled && player.dashCooldown <= 0) {
       const angle = Math.atan2(mouseAimPos.y - player.y, mouseAimPos.x - player.x);
       triggerDash(player, angle);
-      if (mpState.gameMode === 'mp' && !mpState.rivalLeftMatch && mpState.conn && mpState.conn.open) {
-        try { mpState.conn.send({ type: 'dash', angle }); } catch (_) {}
-      }
+      if (mpState.gameMode === 'mp') safeSend({ type: 'dash', angle });
     }
   });
 
@@ -728,7 +752,7 @@ export function initBattle() {
     if (mpState.gameMode === 'ai') { startBattle('ai'); return; }
     if (mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open || mpState.myRematchVoted) return;
     mpState.myRematchVoted = true;
-    try { mpState.conn.send({ type: 'rematch_vote' }); } catch (_) {}
+    safeSend({ type: 'rematch_vote' });
     if (mpState.rivalRematchVoted) startBattle('mp');
     else updateRematchUI();
   };
@@ -742,9 +766,6 @@ export function initBattle() {
   document.getElementById('menu-btn').onclick = returnToMenu;
 
   window.addEventListener('resize', () => {
-    if (battleRunning) {
-      arenaCanvas.width = battleScreen.clientWidth || window.innerWidth;
-      arenaCanvas.height = battleScreen.clientHeight || window.innerHeight;
-    }
+    if (battleRunning) resizeArenaCanvas();
   });
 }

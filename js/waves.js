@@ -6,6 +6,7 @@ import { TOTAL_WAVES, buildWavePlan } from './waves-data.js';
 const MAX_ACTIVE_HEAL_ORBS = 3;
 const MAX_TOTAL_HEALS_PER_WAVE = 5;
 const LAG_HITBOX_PAD = 5;
+const MAX_DPR = 1.5;
 
 const waveScreen = document.getElementById('wave-screen');
 const waveCanvas = document.getElementById('wave-canvas');
@@ -43,12 +44,15 @@ let floatingTexts = [];
 let bannerTimer = 0;
 let screenShake = 0;
 let waveSyncTimer = 0;
+let waveSyncSeq = 0;
+let lastWaveSyncSeq = 0;
 let p2PacketAge = 0;
 let lastHudHp1 = -1;
 let lastHudHp2 = -1;
 let lastHudWave = -1;
 let lastHudRemaining = -1;
 let nextEntityId = 1;
+let nextHealOrbId = 1;
 let showHitboxes = false;
 
 let p1 = {};
@@ -69,15 +73,34 @@ function lerpVal(a, b, t) {
   return a + (b - a) * t;
 }
 
+function resizeWaveCanvas() {
+  const cssW = Math.max(1, waveScreen.clientWidth || window.innerWidth || 1);
+  const cssH = Math.max(1, waveScreen.clientHeight || window.innerHeight || 1);
+  const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+
+  waveCanvas.width = Math.round(cssW * dpr);
+  waveCanvas.height = Math.round(cssH * dpr);
+  wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  return { width: cssW, height: cssH, dpr };
+}
+
+function getWaveLogicalSize() {
+  const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+  return {
+    width: Math.max(1, waveCanvas.width / dpr),
+    height: Math.max(1, waveCanvas.height / dpr)
+  };
+}
+
 function ensureBgCache() {
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
   if (bgCacheCanvas && bgCacheW === w && bgCacheH === h) return;
   bgCacheW = w;
   bgCacheH = h;
   bgCacheCanvas = document.createElement('canvas');
-  bgCacheCanvas.width = Math.max(1, w);
-  bgCacheCanvas.height = Math.max(1, h);
+  bgCacheCanvas.width = Math.max(1, Math.round(w));
+  bgCacheCanvas.height = Math.max(1, Math.round(h));
   const bctx = bgCacheCanvas.getContext('2d');
   bctx.fillStyle = '#0e0e16';
   bctx.fillRect(0, 0, w, h);
@@ -91,8 +114,7 @@ function ensureBgCache() {
 
 function sendWaveFx(kind, x, y, text, color, big = false, shake = 0) {
   if (mpState.gameMode !== 'wave_coop' || mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open) return;
-  const w = waveCanvas.width || 1;
-  const h = waveCanvas.height || 1;
+  const { width: w, height: h } = getWaveLogicalSize();
   try {
     mpState.conn.send({
       type: 'wave_fx',
@@ -191,7 +213,8 @@ function addSparks(x, y, color, count = 7) {
 }
 
 function applyDashImpulse(unit, angle, boostMult = 1.45, duration = 0.35) {
-  const baseSpd = unit.baseSpeed || Math.max(waveCanvas.width, waveCanvas.height) * 0.34;
+  const { width: w, height: h } = getWaveLogicalSize();
+  const baseSpd = unit.baseSpeed || Math.max(w, h) * 0.34;
   const dashSpd = baseSpd * boostMult;
   unit.vx = Math.cos(angle) * dashSpd;
   unit.vy = Math.sin(angle) * dashSpd;
@@ -272,8 +295,7 @@ function segmentsIntersect(a, b) {
 }
 
 function pickSpawnEdgePoint(r) {
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
   const edge = Math.floor(Math.random() * 4);
   if (edge === 0) return { x: r + Math.random() * Math.max(10, w - r * 2), y: r + 6 };
   if (edge === 1) return { x: w - r - 6, y: r + Math.random() * Math.max(10, h - r * 2) };
@@ -282,8 +304,7 @@ function pickSpawnEdgePoint(r) {
 }
 
 function spawnEnemyInstance(def, customPos = null) {
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
   const baseR = Math.min(w, h) * 0.065;
   const baseSpd = Math.max(w, h) * 0.28;
   const hpScale = 1 + (currentWave - 1) * 0.055;
@@ -351,13 +372,12 @@ function canSpawnHealOrb() {
 
 function spawnHealOrb() {
   if (!canSpawnHealOrb()) return false;
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
   const r = Math.max(15, Math.min(w, h) * 0.036);
   const margin = r + 32;
   const x = margin + Math.random() * Math.max(20, w - margin * 2);
   const y = margin + Math.random() * Math.max(20, h - margin * 2);
-  healOrbs.push({ x, y, r, heal: 15, life: 13, pulse: 0 });
+  healOrbs.push({ id: nextHealOrbId++, x, y, r, heal: 15, life: 13, pulse: 0 });
   waveHealsSpawned += 1;
   return true;
 }
@@ -379,10 +399,11 @@ function healPlayerUnit(unit, amount) {
 }
 
 function serializeWaveSnapshot() {
-  const w = waveCanvas.width || 1;
-  const h = waveCanvas.height || 1;
+  const { width: w, height: h } = getWaveLogicalSize();
+  waveSyncSeq += 1;
   return {
     type: 'wave_sync',
+    seq: waveSyncSeq,
     wave: currentWave,
     hostState: {
       nx: p1.x / w, ny: p1.y / h, nvx: p1.vx / w, nvy: p1.vy / h,
@@ -404,15 +425,19 @@ function serializeWaveSnapshot() {
       nx: tr.x / w, ny: tr.y / h, r: tr.r, life: tr.life
     })),
     healOrbs: healOrbs.map(ho => ({
-      nx: ho.x / w, ny: ho.y / h, r: ho.r, heal: ho.heal, life: ho.life
+      id: ho.id, nx: ho.x / w, ny: ho.y / h, r: ho.r, heal: ho.heal, life: ho.life
     }))
   };
 }
 
 function applyRemoteWaveSnapshot(data) {
   if (!data || mpState.isHost) return;
-  const w = waveCanvas.width || 1;
-  const h = waveCanvas.height || 1;
+  if (typeof data.seq === 'number') {
+    if (data.seq <= lastWaveSyncSeq) return;
+    lastWaveSyncSeq = data.seq;
+  }
+
+  const { width: w, height: h } = getWaveLogicalSize();
   currentWave = data.wave || currentWave;
 
   if (typeof data.clientHp === 'number' && Math.abs(data.clientHp - p1.hp) > 0.05) {
@@ -457,7 +482,13 @@ function applyRemoteWaveSnapshot(data) {
     life: 1.5
   }));
   traps = (data.traps || []).map(tr => ({ ...tr, x: tr.nx * w, y: tr.ny * h }));
-  healOrbs = (data.healOrbs || []).map(ho => ({ ...ho, x: ho.nx * w, y: ho.ny * h, pulse: 0 }));
+  healOrbs = (data.healOrbs || []).map((ho, idx) => ({
+    ...ho,
+    id: ho.id ?? idx + 1,
+    x: ho.nx * w,
+    y: ho.ny * h,
+    pulse: 0
+  }));
 
   if (p1.hp <= 0 && p2.hp <= 0 && waveRunning) {
     finishWaveGame(false, `Ambos cayeron en la oleada ${currentWave}`);
@@ -491,6 +522,8 @@ export function startWaveMode(coop = false) {
   mpState.myRematchVoted = false;
   mpState.rivalRematchVoted = false;
   mpState.rivalLeftMatch = false;
+  waveSyncSeq = 0;
+  lastWaveSyncSeq = 0;
   p2PacketAge = 0;
   lastHudHp1 = -1;
   lastHudHp2 = -1;
@@ -518,11 +551,9 @@ export function startWaveMode(coop = false) {
   waveEndOverlay.style.display = 'none';
   waveScreen.style.display = 'block';
 
-  waveCanvas.width = waveScreen.clientWidth || window.innerWidth;
-  waveCanvas.height = waveScreen.clientHeight || window.innerHeight;
+  const { width: w, height: h } = resizeWaveCanvas();
   ensureBgCache();
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+
   const r = Math.min(w, h) * 0.085;
   const spd = Math.max(w, h) * 0.34;
   const ang1 = -0.35;
@@ -556,6 +587,7 @@ export function startWaveMode(coop = false) {
   particles = [];
   floatingTexts = [];
   nextEntityId = 1;
+  nextHealOrbId = 1;
   screenShake = 0;
   waveSyncTimer = 0;
   swipeTouchId = null;
@@ -571,6 +603,10 @@ export function startWaveMode(coop = false) {
 
 function finishWaveGame(victory, reasonText = '') {
   waveRunning = false;
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
   waveEndTitle.textContent = victory ? '🏆 ¡30 OLEADAS COMPLETADAS!' : '💀 ¡DERROTA EN OLEADAS!';
   waveEndTitle.style.color = victory ? '#2ed573' : '#ff4757';
   waveEndSub.textContent = reasonText || `Derrotado en la oleada ${currentWave} de ${TOTAL_WAVES}`;
@@ -666,6 +702,7 @@ function enemyHasSword(en) {
 }
 
 function updateEnemyAIAndAbility(en, dt) {
+  const { width: w, height: h } = getWaveLogicalSize();
   en.animPhase = (en.animPhase || 0) + dt * 5;
   if (en.swordHitCooldown > 0) en.swordHitCooldown = Math.max(0, en.swordHitCooldown - dt);
   if (en.swordClashCooldown > 0) en.swordClashCooldown = Math.max(0, en.swordClashCooldown - dt);
@@ -701,7 +738,7 @@ function updateEnemyAIAndAbility(en, dt) {
 
   en.skillTimer -= dt;
   if (en.skillTimer <= 0 && nearest) {
-    const orbSpd = Math.max(waveCanvas.width, waveCanvas.height) * 0.44;
+    const orbSpd = Math.max(w, h) * 0.44;
     if (en.ability === 'fire_orb' || en.ability === 'frost_orb' || en.ability === 'void_orb' || en.ability === 'fast_arrow' || en.ability === 'ember_shot') {
       spawnOrb(en.x, en.y, aimAngle, orbSpd, en.orbColor || '#ff9f43', en.orbDmg || 7, en.ability === 'fast_arrow' ? 6 : 8);
       en.skillTimer = 2.4;
@@ -738,8 +775,7 @@ function updateEnemyAIAndAbility(en, dt) {
 }
 
 function stepBounceEntity(ent, dt, minRatio = 0.34) {
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
   const targetSpd = ent.baseSpeed || (Math.max(w, h) * minRatio);
 
   ent.prevX = ent.x;
@@ -1113,8 +1149,7 @@ function drawBallWithStick(ball, label, isEnemy = false) {
 }
 
 function drawWaveControlsUI() {
-  const w = waveCanvas.width;
-  const h = waveCanvas.height;
+  const { width: w, height: h } = getWaveLogicalSize();
 
   wctx.save();
   wctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
@@ -1183,6 +1218,8 @@ function waveLoop(now) {
   const dt = Math.min(0.05, (now - lastNow) / 1000);
   lastNow = now;
 
+  const { width: w, height: h } = getWaveLogicalSize();
+
   if (bannerTimer > 0) {
     bannerTimer -= dt;
     if (bannerTimer <= 0) waveBanner.style.display = 'none';
@@ -1221,8 +1258,8 @@ function waveLoop(now) {
       p2.prevStickAngle = p2.stickAngle;
       p2PacketAge += dt;
       const ext = Math.min(0.11, p2PacketAge);
-      const predX = Math.max(p2.r, Math.min(waveCanvas.width - p2.r, (p2.tx ?? p2.x) + (p2.vx || 0) * ext));
-      const predY = Math.max(p2.r, Math.min(waveCanvas.height - p2.r, (p2.ty ?? p2.y) + (p2.vy || 0) * ext));
+      const predX = Math.max(p2.r, Math.min(w - p2.r, (p2.tx ?? p2.x) + (p2.vx || 0) * ext));
+      const predY = Math.max(p2.r, Math.min(h - p2.r, (p2.ty ?? p2.y) + (p2.vy || 0) * ext));
       const smooth = 1 - Math.exp(-18 * dt);
       p2.x = lerpVal(p2.x, predX, smooth);
       p2.y = lerpVal(p2.y, predY, smooth);
@@ -1301,7 +1338,7 @@ function waveLoop(now) {
         });
       }
 
-      if (destroyed || hit || pr.life <= 0 || pr.x < 0 || pr.x > waveCanvas.width || pr.y < 0 || pr.y > waveCanvas.height) {
+      if (destroyed || hit || pr.life <= 0 || pr.x < 0 || pr.x > w || pr.y < 0 || pr.y > h) {
         projectiles.splice(i, 1);
       }
     }
@@ -1354,8 +1391,6 @@ function waveLoop(now) {
     waveSyncTimer += dt;
     if (waveSyncTimer >= 0.08 && mpState.conn && mpState.conn.open) {
       waveSyncTimer = 0;
-      const w = waveCanvas.width || 1;
-      const h = waveCanvas.height || 1;
       try {
         mpState.conn.send({
           type: 'wave_p2_input',
@@ -1381,7 +1416,7 @@ function waveLoop(now) {
   wctx.save();
   if (screenShake > 0) wctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
   ensureBgCache();
-  wctx.drawImage(bgCacheCanvas, -20, -20, waveCanvas.width + 40, waveCanvas.height + 40);
+  wctx.drawImage(bgCacheCanvas, -20, -20, w + 40, h + 40);
 
   drawWaveControlsUI();
 
@@ -1459,8 +1494,7 @@ export function initWaves() {
     },
     onRemoteP2Input: (data) => {
       if (!waveRunning || !mpState.isHost || !p2.x || mpState.rivalLeftMatch) return;
-      const w = waveCanvas.width || 1;
-      const h = waveCanvas.height || 1;
+      const { width: w, height: h } = getWaveLogicalSize();
       const r = p2.r || 16;
       p2PacketAge = 0;
       p2.tx = Math.max(r, Math.min(w - r, data.nx * w));
@@ -1480,8 +1514,7 @@ export function initWaves() {
     },
     onRemoteWaveFx: (data) => {
       if (!waveRunning || !data) return;
-      const w = waveCanvas.width || 1;
-      const h = waveCanvas.height || 1;
+      const { width: w, height: h } = getWaveLogicalSize();
       const fxX = (data.nx || 0.5) * w;
       const fxY = (data.ny || 0.5) * h;
       const col = data.color || '#ffdd59';
@@ -1535,7 +1568,8 @@ export function initWaves() {
   waveCanvas.addEventListener('touchstart', (e) => {
     if (!waveRunning) return;
     e.preventDefault();
-    const halfW = waveCanvas.width * 0.5;
+    const { width } = getWaveLogicalSize();
+    const halfW = width * 0.5;
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
       if (t.clientX < halfW && swipeTouchId === null) {
@@ -1603,7 +1637,10 @@ export function initWaves() {
 
   const exitWaveToMenu = () => {
     waveRunning = false;
-    if (animId) cancelAnimationFrame(animId);
+    if (animId) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
     openModeMenu(true);
   };
   document.getElementById('exit-wave-btn').onclick = exitWaveToMenu;
@@ -1611,8 +1648,7 @@ export function initWaves() {
 
   window.addEventListener('resize', () => {
     if (waveRunning) {
-      waveCanvas.width = waveScreen.clientWidth || window.innerWidth;
-      waveCanvas.height = waveScreen.clientHeight || window.innerHeight;
+      resizeWaveCanvas();
       ensureBgCache();
     }
   });

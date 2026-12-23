@@ -4,7 +4,7 @@ import { drawCanvas, saveCurrentSlot } from './editor.js';
 
 const PUBLIC_MATCH_SLOTS = ['PUB1', 'PUB2', 'PUB3', 'PUB4'];
 const PUBLIC_WAVE_SLOTS = ['WAV1', 'WAV2', 'WAV3', 'WAV4'];
-const HEARTBEAT_INTERVAL_MS = 1800;
+const HEARTBEAT_INTERVAL_MS = 2200;
 
 const ICE_CONFIG = {
   iceServers: [
@@ -40,11 +40,13 @@ export const mpState = {
   peer: null,
   conn: null,
   isHost: false,
+  roomMode: 'mp',
   rivalNickname: 'IA RIVAL',
   myRematchVoted: false,
   rivalRematchVoted: false,
   rivalLeftMatch: false,
-  lastRemotePacketAt: 0
+  lastRemotePacketAt: 0,
+  rttMs: 0
 };
 
 let matchRetryTimer = null;
@@ -53,6 +55,7 @@ let heartbeatTimer = null;
 let activeQueueRoomCode = null;
 let mpPanelOpen = false;
 let createPickerOpen = false;
+let uiInitialized = false;
 
 let battleCallbacks = {
   startBattle: () => {},
@@ -84,6 +87,21 @@ export function registerBattleHooks(callbacks) {
 
 export function registerWaveHooks(callbacks) {
   waveCallbacks = { ...waveCallbacks, ...callbacks };
+}
+
+export function safeSend(payload) {
+  const conn = mpState.conn;
+  if (!conn || !conn.open || mpState.rivalLeftMatch) return false;
+  const dc = conn.dataChannel;
+  if (dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 262144) {
+    return false;
+  }
+  try {
+    conn.send(payload);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 export function setMpStatus(msg) {
@@ -141,6 +159,7 @@ export function cleanupPeer(sendLeaveNotice = true) {
   mpState.rivalRematchVoted = false;
   mpState.rivalLeftMatch = false;
   mpState.lastRemotePacketAt = 0;
+  mpState.rttMs = 0;
 }
 
 export function openModeMenu(shouldSave = true) {
@@ -183,7 +202,7 @@ function getCompressedSkinDataUrl() {
     if (drawCanvas && drawCanvas.width > 0 && drawCanvas.height > 0) {
       tctx.drawImage(drawCanvas, 0, 0, 48, 48);
     }
-    return tmp.toDataURL('image/jpeg', 0.45);
+    return tmp.toDataURL('image/jpeg', 0.42);
   } catch (_) {
     return '';
   }
@@ -222,7 +241,6 @@ function handlePeerDisconnect() {
     return;
   }
 
-  // En PvP: nunca borramos la partida ni hacemos desaparecer al jugador activo
   battleCallbacks.onRivalLeft();
   battleCallbacks.updateRematchUI();
 }
@@ -234,7 +252,12 @@ function startHeartbeat() {
   heartbeatTimer = setInterval(() => {
     if (mpState.rivalLeftMatch || !mpState.conn || !mpState.conn.open) return;
     if (document.hidden) return;
-    try { mpState.conn.send({ type: 'ping', t: Date.now() }); } catch (_) {}
+    const now = Date.now();
+    if (mpState.lastRemotePacketAt > 0 && now - mpState.lastRemotePacketAt > 9500) {
+      handlePeerDisconnect();
+      return;
+    }
+    safeSend({ type: 'ping', t: now });
   }, HEARTBEAT_INTERVAL_MS);
 }
 
@@ -247,14 +270,12 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
     if (helloSent && !force) return;
     helloSent = true;
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
-    try {
-      mpState.conn.send({
-        type: 'hello',
-        skin: mySkin,
-        nickname: sessionState.playerNickname,
-        mode: resolvedMode
-      });
-    } catch (_) {}
+    safeSend({
+      type: 'hello',
+      skin: mySkin,
+      nickname: sessionState.playerNickname,
+      mode: resolvedMode
+    });
   };
 
   mpState.conn.on('open', () => {
@@ -262,7 +283,7 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
     startHeartbeat();
     const resolvedMode = mpState.roomMode || intendedMode || 'mp';
     sendHello(true);
-    helloRetryTimer = setTimeout(() => sendHello(true), 800);
+    helloRetryTimer = setTimeout(() => sendHello(true), 850);
     modeMenuModal.style.display = 'none';
     if (resolvedMode === 'wave_coop') {
       waveCallbacks.startWaveMode(true);
@@ -273,9 +294,17 @@ function setupConnectionListeners(rivalImgEl, p2ImgEl, intendedMode) {
 
   mpState.conn.on('data', (data) => {
     if (!data || !data.type) return;
-    mpState.lastRemotePacketAt = Date.now();
+    const now = Date.now();
+    mpState.lastRemotePacketAt = now;
 
-    if (data.type === 'ping') return;
+    if (data.type === 'ping') {
+      safeSend({ type: 'pong', t: data.t });
+      return;
+    }
+    if (data.type === 'pong') {
+      if (typeof data.t === 'number') mpState.rttMs = Math.max(0, now - data.t);
+      return;
+    }
     if (data.type === 'hello') {
       if (data.skin) applyReceivedSkin(data.skin, rivalImgEl, p2ImgEl);
       if (data.nickname) {
@@ -439,17 +468,20 @@ export function initMultiplayerUI(rivalImgEl, p2ImgEl) {
   document.getElementById('customize-ball-btn').onclick = openBallEditor;
   document.getElementById('switch-account-btn').onclick = switchGoogleAccount;
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop')) {
-      notifyRivalLeavingMatch();
-    }
-  });
+  if (!uiInitialized) {
+    uiInitialized = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop')) {
+        notifyRivalLeavingMatch();
+      }
+    });
 
-  window.addEventListener('pagehide', () => {
-    if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') {
-      notifyRivalLeavingMatch();
-    }
-  });
+    window.addEventListener('pagehide', () => {
+      if (mpState.gameMode === 'mp' || mpState.gameMode === 'wave_coop') {
+        notifyRivalLeavingMatch();
+      }
+    });
+  }
 
   pcModeBtn.onclick = () => {
     mpState.pcControlsEnabled = !mpState.pcControlsEnabled;
